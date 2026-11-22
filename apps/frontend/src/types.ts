@@ -74,6 +74,23 @@ export interface Match {
   deniedReason: string | null;
 }
 
+export interface CreateCoordinatorBody {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  password: string;
+  homebase: Homebase;
+}
+
+// Body for every confirm endpoint (volunteers, coordinators, staff): the email
+// the account was created with and the six-digit code Cognito emailed.
+export interface ConfirmSignUpBody {
+  email: string;
+  code: string;
+}
+
 export interface Coordinator {
   coordinatorId: number;
   firstName: string;

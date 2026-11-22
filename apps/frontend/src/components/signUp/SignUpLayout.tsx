@@ -16,8 +16,8 @@ interface SignUpLayoutProps {
   title?: string;
   description: React.ReactNode;
   children?: React.ReactNode;
-  /** Called when Continue is pressed. */
-  onSubmit: () => void;
+  /** Called when Continue is pressed. Without it there's no Continue button. */
+  onSubmit?: () => void;
   /** Shows a back arrow above the title when given. */
   onBack?: () => void;
   submitLabel?: string;
@@ -48,7 +48,7 @@ const SignUpLayout: React.FC<SignUpLayoutProps> = ({
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     // Stops the browser from reloading the page, its default for forms.
     event.preventDefault();
-    onSubmit();
+    onSubmit?.();
   };
 
   return (
@@ -97,13 +97,15 @@ const SignUpLayout: React.FC<SignUpLayoutProps> = ({
             {children}
 
             <Stack gap="4">
-              <Button
-                type="submit"
-                disabled={submitDisabled}
-                loading={submitting}
-              >
-                {submitLabel}
-              </Button>
+              {onSubmit && (
+                <Button
+                  type="submit"
+                  disabled={submitDisabled}
+                  loading={submitting}
+                >
+                  {submitLabel}
+                </Button>
+              )}
               {showLogIn && (
                 <Button
                   type="button"
