@@ -18,8 +18,9 @@ const CreateAccount: React.FC = () => {
       showLogIn={false}
     >
       <Stack gap="4">
-        {/* TODO: open the volunteer flow once it's built. */}
-        <Button disabled>Foster Volunteer</Button>
+        <Button onClick={() => navigate(ROUTES.CREATE_VOLUNTEER_ACCOUNT)}>
+          Foster Volunteer
+        </Button>
         <Button onClick={() => navigate(ROUTES.CREATE_COORDINATOR_ACCOUNT)}>
           Foster Coordinator
         </Button>

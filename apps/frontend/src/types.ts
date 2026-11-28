@@ -84,6 +84,22 @@ export interface CreateCoordinatorBody {
   homebase: Homebase;
 }
 
+export interface CreateVolunteerBody {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  password: string;
+  address: string;
+  city: string;
+  zipcode: string;
+  homebase: Homebase;
+  residentAnimals: string;
+  notes: string | null;
+  fosterType: FosterType[];
+}
+
 // Body for every confirm endpoint (volunteers, coordinators, staff): the email
 // the account was created with and the six-digit code Cognito emailed.
 export interface ConfirmSignUpBody {

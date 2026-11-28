@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Field, GridItem, NativeSelect, Text } from '@chakra-ui/react';
+import { GridItem, Text } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
+import HomebaseSelect from '@components/signUp/HomebaseSelect';
 import PasswordFields from '@components/signUp/PasswordFields';
 import PersonalInfoFields, {
   EMPTY_PERSONAL_INFO,
@@ -67,28 +68,7 @@ const CoordinatorSignUp: React.FC = () => {
       >
         <PersonalInfoFields value={info} onChange={setInfo} requireMspcaEmail>
           <GridItem>
-            <Field.Root required>
-              <Field.Label>
-                Homebase
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <NativeSelect.Root size="sm">
-                <NativeSelect.Field
-                  placeholder="Select"
-                  value={homebase}
-                  onChange={(event) =>
-                    setHomebase(event.target.value as Homebase)
-                  }
-                >
-                  {Object.values(Homebase).map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-            </Field.Root>
+            <HomebaseSelect value={homebase} onChange={setHomebase} />
           </GridItem>
         </PersonalInfoFields>
       </SignUpLayout>
