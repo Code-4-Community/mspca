@@ -12,6 +12,7 @@ import { Request } from 'express';
 import { CognitoService } from '../aws/cognito/cognito.service';
 import { CognitoRole } from '../aws/cognito/cognito.types';
 import { VolunteersService } from '../volunteers/volunteers.service';
+import { StaffService } from '../staff/staff.service';
 import { CoordinatorsService } from '../coordinators/coordinators.service';
 import { OwnersService } from '../owners/owners.service';
 import { AuthenticatedUser } from './auth.types';
@@ -24,6 +25,7 @@ export class AuthController {
   constructor(
     private readonly cognitoService: CognitoService,
     private readonly volunteersService: VolunteersService,
+    private readonly staffService: StaffService,
     private readonly coordinatorsService: CoordinatorsService,
     private readonly ownersService: OwnersService,
   ) {}
@@ -81,29 +83,35 @@ export class AuthController {
       );
     }
 
-    if (groups.includes(CognitoRole.FosterVolunteer)) {
-      return {
-        role: CognitoRole.FosterVolunteer,
-        user: await this.volunteersService.findByCognitoSubOrFail(payload.sub),
-      };
+    // CognitoRole lists roles from least to most privileged, so the first
+    // match is the user's least privileged role.
+    switch (appRoles[0]) {
+      case CognitoRole.FosterVolunteer:
+        return {
+          role: CognitoRole.FosterVolunteer,
+          user: await this.volunteersService.findByCognitoSubOrFail(
+            payload.sub,
+          ),
+        };
+      case CognitoRole.Staff:
+        return {
+          role: CognitoRole.Staff,
+          user: await this.staffService.findByCognitoSubOrFail(payload.sub),
+        };
+      case CognitoRole.FosterCoordinator:
+        return {
+          role: CognitoRole.FosterCoordinator,
+          user: await this.coordinatorsService.findByCognitoSubOrFail(
+            payload.sub,
+          ),
+        };
+      case CognitoRole.Owner:
+        return {
+          role: CognitoRole.Owner,
+          user: await this.ownersService.findByCognitoSubOrFail(payload.sub),
+        };
+      default:
+        throw new ForbiddenException('User does not have an application role');
     }
-
-    if (groups.includes(CognitoRole.FosterCoordinator)) {
-      return {
-        role: CognitoRole.FosterCoordinator,
-        user: await this.coordinatorsService.findByCognitoSubOrFail(
-          payload.sub,
-        ),
-      };
-    }
-
-    if (groups.includes(CognitoRole.Owner)) {
-      return {
-        role: CognitoRole.Owner,
-        user: await this.ownersService.findByCognitoSubOrFail(payload.sub),
-      };
-    }
-
-    throw new ForbiddenException('User does not have an application role');
   }
 }
