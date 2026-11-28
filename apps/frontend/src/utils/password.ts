@@ -3,10 +3,8 @@ export interface PasswordCheck {
   met: boolean;
 }
 
-// TODO: the design asks for 10+ characters, a special character and a number,
-// but the backend's coordinator DTO requires 8+ with upper and lower case too.
-// Confirm the real rules with the team and keep both sides in sync.
-const MIN_LENGTH = 10;
+// Matches the backend's IsStrongPassword rules on the create-account DTOs.
+const MIN_LENGTH = 8;
 
 /**
  * The password requirements shown under the password fields while creating an
@@ -21,11 +19,13 @@ export const getPasswordChecks = (
   confirmPassword: string,
 ): PasswordCheck[] => [
   { label: `${MIN_LENGTH} characters`, met: password.length >= MIN_LENGTH },
+  { label: 'Uppercase letter(s)', met: /[A-Z]/.test(password) },
+  { label: 'Lowercase letter(s)', met: /[a-z]/.test(password) },
+  { label: 'Number(s)', met: /\d/.test(password) },
   {
     label: 'Special character(s) (!, #, $, %, etc.)',
     met: /[^A-Za-z0-9\s]/.test(password),
   },
-  { label: 'Number(s)', met: /\d/.test(password) },
   {
     label: 'Passwords match',
     met: password.length > 0 && password === confirmPassword,
