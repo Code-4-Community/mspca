@@ -24,6 +24,15 @@ export enum VolunteerStatus {
   PENDING = 'Pending',
 }
 
+export enum MatchStatus {
+  PENDING = 'Pending',
+  ACTIVE = 'Active',
+  COMPLETE = 'Complete',
+  DENIED = 'Denied',
+  WITHDRAWN = 'Withdrawn',
+  CANCELED = 'Canceled',
+}
+
 export enum Restriction {
   NO_RESTRICTIONS = 'No Restrictions',
   DOG_FREE_HOME = 'Dog-Free Home',
@@ -60,9 +69,9 @@ export interface Match {
   matchId: number;
   volunteerId: number;
   chameleonAnimalId: string;
-  status: string;
-  additionalComments?: string | null;
-  deniedReason?: string | null;
+  status: MatchStatus;
+  additionalComments: string | null;
+  deniedReason: string | null;
 }
 
 export interface Coordinator {
@@ -75,6 +84,8 @@ export interface Coordinator {
   homebase: Homebase;
   active: boolean;
   cognitoSub: string;
+  // Only included when a coordinator is loaded with their volunteers (e.g. /api/auth/me).
+  assignedVolunteers?: Volunteer[];
 }
 
 export interface Volunteer {
@@ -95,7 +106,34 @@ export interface Volunteer {
   completedTrainings: FosterTraining[];
   mostRecentWaiverSigned: boolean;
   status: VolunteerStatus;
+  fosterTypePreferences: FosterType[];
   cognitoSub: string;
   animalPreferences: string[];
   assignedCoordinators: Coordinator[];
 }
+
+// Must match the backend's CognitoRole values exactly, since /api/auth/me
+// returns these strings as the user's role.
+export enum UserRole {
+  FOSTER_VOLUNTEER = 'FosterVolunteer',
+  FOSTER_COORDINATOR = 'FosterCoordinator',
+  OWNER = 'Owner',
+}
+
+export interface Owner {
+  ownerId: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  active: boolean;
+  cognitoSub: string;
+}
+
+// The signed-in user returned by GET /api/auth/me: their role, plus their
+// record from the table that matches that role.
+export type AuthenticatedUser =
+  | { role: UserRole.FOSTER_VOLUNTEER; user: Volunteer }
+  | { role: UserRole.FOSTER_COORDINATOR; user: Coordinator }
+  | { role: UserRole.OWNER; user: Owner };
