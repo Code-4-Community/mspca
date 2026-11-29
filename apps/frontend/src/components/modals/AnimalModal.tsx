@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Box,
   Button,
   Dialog,
   Flex,
@@ -15,6 +16,7 @@ import apiClient from '@api/apiClient';
 import { UserRole, type Animal } from '../../types';
 import { HOMEBASE_ADDRESSES, formatAge } from '@utils/animals';
 import { PLACEHOLDER_IMAGE } from '../AnimalCard';
+import HomebaseMap from '../HomebaseMap';
 import RestrictionTag from '../RestrictionTag';
 import { useCurrentUser } from '../../auth/userContext';
 
@@ -84,11 +86,11 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
         <Dialog.Positioner>
           {animal && (
             <Dialog.Content
-              w="762px"
+              w={{ base: 'calc(100vw - 32px)', md: '762px' }}
               maxW="762px"
               h="825px"
               maxH="calc(100vh - 32px)"
-              p="8"
+              p={{ base: '4', md: '8' }}
               m="0"
               bg="bg"
               borderRadius="3xl"
@@ -110,22 +112,30 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                     flex="1"
                     src={PLACEHOLDER_IMAGE}
                     alt={animal.name}
-                    h="72"
+                    h={{ base: '40', md: '72' }}
                     minW="0"
                     borderRadius="2xl"
                     objectFit="cover"
                   />
-                  {/* Space reserved for the map, which is out of scope for now. */}
+                  {/* On phones the photo and map share the row evenly. */}
                   <Flex
-                    flex="none"
-                    boxSize="72"
+                    position="relative"
+                    flex={{ base: '1', md: 'none' }}
+                    minW="0"
+                    w={{ md: '72' }}
+                    h={{ base: '40', md: '72' }}
                     direction="column"
                     justify="flex-end"
                     gap="2.5"
                     borderRadius="2xl"
                     overflow="hidden"
                   >
+                    <Box position="absolute" inset="0" zIndex="0">
+                      <HomebaseMap homebases={[animal.location]} />
+                    </Box>
                     <Flex
+                      position="relative"
+                      zIndex="1"
                       px="3"
                       py="2"
                       bg="rgba(41, 37, 36, 0.75)"

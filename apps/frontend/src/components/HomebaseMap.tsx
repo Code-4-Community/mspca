@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useEffect } from 'react';
 import { Box } from '@chakra-ui/react';
 import L from 'leaflet';
-import { MapContainer, Marker, TileLayer, Tooltip } from 'react-leaflet';
+import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import { Homebase } from '../types';
@@ -9,39 +9,63 @@ import { HOMEBASE_POSITIONS } from '@utils/homebases';
 import pin from '../assets/map-pin.png';
 
 const PIN_SIZE = 36;
-const HIGHLIGHTED_PIN_SIZE = 48;
 
-// The pin is a single black PNG, so a highlighted pin is drawn bigger with a
-// glow in the theme's primary blue instead of a different colour.
-const makePinIcon = (highlighted: boolean) => {
-  const size = highlighted ? HIGHLIGHTED_PIN_SIZE : PIN_SIZE;
-  const glow = highlighted ? 'filter: drop-shadow(0 0 6px #009cde);' : '';
-  return L.divIcon({
-    html: `<img src="${pin}" alt="" style="width: ${size}px; height: ${size}px; ${glow}" />`,
-    className: '',
-    iconSize: [size, size],
-    // The tip of the pin sits on the homebase.
-    iconAnchor: [size / 2, size],
-  });
+// Keeps the map around New England, so it can't be zoomed or panned away.
+const MIN_ZOOM = 6;
+const MAX_BOUNDS: L.LatLngBoundsExpression = [
+  [40.5, -74.5],
+  [47.5, -66.8],
+];
+
+// Zoom used when the map shows a single homebase.
+const SINGLE_PIN_ZOOM = 10;
+
+const pinIcon = L.icon({
+  iconUrl: pin,
+  iconSize: [PIN_SIZE, PIN_SIZE],
+  // The tip of the pin sits on the homebase.
+  iconAnchor: [PIN_SIZE / 2, PIN_SIZE],
+});
+
+// On mobile, scrolling the bottom sheet over the map shouldn't zoom it.
+const ScrollZoomGuard: React.FC<{ enabled: boolean }> = ({ enabled }) => {
+  const map = useMap();
+
+  useEffect(() => {
+    if (enabled) {
+      map.scrollWheelZoom.enable();
+    } else {
+      map.scrollWheelZoom.disable();
+    }
+  }, [map, enabled]);
+
+  return null;
 };
 
 interface HomebaseMapProps {
-  // Homebases picked with a pin or the Location filter.
-  selected: Homebase[];
-  // Homebase of the animal currently hovered in the list, if any.
-  hovered: Homebase | null;
-  onToggle: (homebase: Homebase) => void;
+  homebases?: Homebase[];
+  onToggle?: (homebase: Homebase) => void;
+  scrollWheelZoom?: boolean;
 }
 
+/**
+ * A map of New England with a pin on each homebase in `homebases` (all of
+ * them by default). Clicking a pin calls `onToggle`. With one homebase the map
+ * centres on it; otherwise it fits all the pins.
+ */
 const HomebaseMap: React.FC<HomebaseMapProps> = ({
-  selected,
-  hovered,
+  homebases = Object.values(Homebase),
   onToggle,
+  scrollWheelZoom = true,
 }) => {
-  const icons = useMemo(
-    () => ({ normal: makePinIcon(false), highlighted: makePinIcon(true) }),
-    [],
-  );
+  const positions = homebases.map((homebase) => HOMEBASE_POSITIONS[homebase]);
+  const placement =
+    positions.length === 1
+      ? { center: positions[0], zoom: SINGLE_PIN_ZOOM }
+      : {
+          bounds: positions,
+          boundsOptions: { padding: [40, 40] as L.PointTuple },
+        };
 
   return (
     <Box
@@ -52,31 +76,28 @@ const HomebaseMap: React.FC<HomebaseMapProps> = ({
       boxShadow="card"
     >
       <MapContainer
-        bounds={Object.values(HOMEBASE_POSITIONS)}
-        boundsOptions={{ padding: [40, 40] }}
+        {...placement}
+        minZoom={MIN_ZOOM}
+        maxBounds={MAX_BOUNDS}
+        maxBoundsViscosity={1}
         style={{ height: '100%', width: '100%' }}
       >
+        <ScrollZoomGuard enabled={scrollWheelZoom} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        {Object.values(Homebase).map((homebase) => {
-          const highlighted =
-            selected.includes(homebase) || hovered === homebase;
-          return (
-            <Marker
-              key={homebase}
-              position={HOMEBASE_POSITIONS[homebase]}
-              icon={highlighted ? icons.highlighted : icons.normal}
-              zIndexOffset={highlighted ? 1000 : 0}
-              eventHandlers={{ click: () => onToggle(homebase) }}
-            >
-              <Tooltip direction="top" offset={[0, -PIN_SIZE]}>
-                {homebase}
-              </Tooltip>
-            </Marker>
-          );
-        })}
+        {homebases.map((homebase) => (
+          <Marker
+            key={homebase}
+            position={HOMEBASE_POSITIONS[homebase]}
+            icon={pinIcon}
+            alt={homebase}
+            eventHandlers={
+              onToggle ? { click: () => onToggle(homebase) } : undefined
+            }
+          />
+        ))}
       </MapContainer>
     </Box>
   );

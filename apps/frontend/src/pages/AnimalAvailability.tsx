@@ -33,8 +33,8 @@ import {
  * Clicking "See More" on a card opens `AnimalModal` for that animal, where the
  * volunteer can submit a match request. While loading it shows a spinner, and
  * if the request fails it shows an error with a "Try again" button. A
- * `HomebaseMap` shows each homebase: clicking its pins toggles the Location
- * filter, and hovering a card highlights that animal's homebase. On large
+ * `HomebaseMap` shows each homebase, and clicking its pins toggles the Location
+ * filter. On large
  * screens the map sits to the right of the cards; on mobile it fills the space
  * under the navbar and the cards sit in a `BottomSheet` over it.
  */
@@ -50,7 +50,6 @@ const AnimalAvailability: React.FC = () => {
   const [activeFilters, setActiveFilters] =
     useState<AnimalFilterState>(EMPTY_FILTERS);
   const [selectedAnimal, setSelectedAnimal] = useState<Animal | null>(null);
-  const [hoveredHomebase, setHoveredHomebase] = useState<Homebase | null>(null);
 
   const fetchAnimals = async () => {
     try {
@@ -86,11 +85,7 @@ const AnimalAvailability: React.FC = () => {
   );
 
   const map = (
-    <HomebaseMap
-      selected={activeFilters.locations}
-      hovered={hoveredHomebase}
-      onToggle={toggleLocation}
-    />
+    <HomebaseMap onToggle={toggleLocation} scrollWheelZoom={!isMobile} />
   );
 
   // Spinner, error, empty states or the grid of cards.
@@ -143,9 +138,6 @@ const AnimalAvailability: React.FC = () => {
           key={animal.animalId}
           animal={animal}
           onSeeMore={setSelectedAnimal}
-          onHoverChange={(hovering) =>
-            setHoveredHomebase(hovering ? animal.location : null)
-          }
         />
       ))}
     </SimpleGrid>
