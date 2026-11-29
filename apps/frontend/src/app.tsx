@@ -11,6 +11,7 @@ import AnimalAvailability from '@pages/AnimalAvailability';
 import SignIn from '@pages/SignIn';
 import CreateAccount from '@pages/signUp/CreateAccount';
 import CoordinatorSignUp from '@pages/signUp/CoordinatorSignUp';
+import StaffSignUp from '@pages/signUp/StaffSignUp';
 import VolunteerSignUp from '@pages/signUp/VolunteerSignUp';
 import RequireAuth from './auth/RequireAuth';
 import { ROUTES } from './routes';
@@ -36,6 +37,11 @@ export const routes: RouteObject[] = [
   {
     path: ROUTES.CREATE_COORDINATOR_ACCOUNT,
     element: <CoordinatorSignUp />,
+    errorElement: <NotFound />,
+  },
+  {
+    path: ROUTES.CREATE_STAFF_ACCOUNT,
+    element: <StaffSignUp />,
     errorElement: <NotFound />,
   },
 

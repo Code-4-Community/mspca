@@ -95,9 +95,42 @@ export interface CreateVolunteerBody {
   city: string;
   zipcode: string;
   homebase: Homebase;
-  residentAnimals: string;
+  livelyNeighborhood: boolean;
+  hasSeparateFosterRoom: boolean;
+  hasChildren: boolean;
+  childrenAges: number[];
+  pets: PetBody[];
   notes: string | null;
   fosterType: FosterType[];
+}
+
+// A pet already living in a volunteer's home.
+export interface PetBody {
+  species: FosterType;
+  breed: string;
+  ageYear: number;
+  ageMonth: number;
+}
+
+// Must match the backend's StaffType values.
+export enum StaffType {
+  HOSPITAL = 'Hospital',
+  SHELTER = 'Shelter',
+}
+
+export interface CreateStaffBody {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  password: string;
+  address: string;
+  city: string;
+  zipcode: string;
+  homebase: Homebase;
+  notes: string | null;
+  staffType: StaffType;
 }
 
 // Body for every confirm endpoint (volunteers, coordinators, staff): the email

@@ -24,8 +24,9 @@ const CreateAccount: React.FC = () => {
         <Button onClick={() => navigate(ROUTES.CREATE_COORDINATOR_ACCOUNT)}>
           Foster Coordinator
         </Button>
-        {/* TODO: open the staff flow once the staff endpoints are merged. */}
-        <Button disabled>MSPCA Staff</Button>
+        <Button onClick={() => navigate(ROUTES.CREATE_STAFF_ACCOUNT)}>
+          MSPCA Staff
+        </Button>
       </Stack>
     </SignUpLayout>
   );

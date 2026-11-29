@@ -1,29 +1,30 @@
 import { useState } from 'react';
-import {
-  Checkbox,
-  Field,
-  Grid,
-  GridItem,
-  Input,
-  InputGroup,
-  Stack,
-  Text,
-  Textarea,
-} from '@chakra-ui/react';
-import { Mail } from 'lucide-react';
+import { Checkbox, Field, Stack, Textarea } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
-import HomebaseSelect from '@components/signUp/HomebaseSelect';
+import AccountEmailField from '@components/signUp/AccountEmailField';
+import InhabitantsFields, {
+  EMPTY_INHABITANTS,
+  isInhabitantsComplete,
+  toInhabitantsBody,
+  type Inhabitants,
+} from '@components/signUp/InhabitantsFields';
 import PasswordFields from '@components/signUp/PasswordFields';
 import PersonalInfoFields, {
   EMPTY_PERSONAL_INFO,
   isPersonalInfoComplete,
   type PersonalInfo,
 } from '@components/signUp/PersonalInfoFields';
+import ResidenceFields, {
+  EMPTY_RESIDENCE,
+  isResidenceComplete,
+  type Residence,
+} from '@components/signUp/ResidenceFields';
 import SignUpLayout from '@components/signUp/SignUpLayout';
 import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
-import { FosterType, type Homebase } from '../../types';
+import YesNoField from '@components/signUp/YesNoField';
+import { FosterType } from '../../types';
 import { getPasswordChecks } from '@utils/password';
 import { getCreateAccountErrorMessage } from '@utils/signUp';
 import { ROUTES } from '../../routes';
@@ -33,6 +34,7 @@ const STEPS = [
   'info',
   'residence',
   'household',
+  'inhabitants',
   'comments',
   'password',
   'email',
@@ -40,20 +42,6 @@ const STEPS = [
   'done',
 ] as const;
 type Step = (typeof STEPS)[number];
-
-interface Residence {
-  address: string;
-  city: string;
-  zipcode: string;
-  homebase: Homebase | '';
-}
-
-const EMPTY_RESIDENCE: Residence = {
-  address: '',
-  city: '',
-  zipcode: '',
-  homebase: '',
-};
 
 /**
  * Create-account flow for foster volunteers. Collects the fields the backend's
@@ -65,8 +53,15 @@ const VolunteerSignUp: React.FC = () => {
   const [step, setStep] = useState<Step>('info');
   const [info, setInfo] = useState<PersonalInfo>(EMPTY_PERSONAL_INFO);
   const [residence, setResidence] = useState<Residence>(EMPTY_RESIDENCE);
+  const [livelyNeighborhood, setLivelyNeighborhood] = useState<boolean | null>(
+    null,
+  );
+  const [hasSeparateFosterRoom, setHasSeparateFosterRoom] = useState<
+    boolean | null
+  >(null);
   const [fosterTypes, setFosterTypes] = useState<FosterType[]>([]);
-  const [residentAnimals, setResidentAnimals] = useState('');
+  const [inhabitants, setInhabitants] =
+    useState<Inhabitants>(EMPTY_INHABITANTS);
   const [notes, setNotes] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -82,9 +77,6 @@ const VolunteerSignUp: React.FC = () => {
   const next = goTo(1);
   const back = goTo(-1);
 
-  const updateResidence = (field: keyof Residence) => (value: string) =>
-    setResidence((current) => ({ ...current, [field]: value }));
-
   const toggleFosterType = (type: FosterType) =>
     setFosterTypes((current) =>
       current.includes(type)
@@ -93,7 +85,13 @@ const VolunteerSignUp: React.FC = () => {
     );
 
   const createAccount = async () => {
-    if (residence.homebase === '') return;
+    if (
+      residence.homebase === '' ||
+      livelyNeighborhood === null ||
+      hasSeparateFosterRoom === null
+    ) {
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -108,7 +106,9 @@ const VolunteerSignUp: React.FC = () => {
         city: residence.city.trim(),
         zipcode: residence.zipcode.trim(),
         homebase: residence.homebase,
-        residentAnimals: residentAnimals.trim(),
+        livelyNeighborhood,
+        hasSeparateFosterRoom,
+        ...toInhabitantsBody(inhabitants),
         notes: notes.trim() || null,
         fosterType: fosterTypes,
       });
@@ -119,12 +119,6 @@ const VolunteerSignUp: React.FC = () => {
       setSubmitting(false);
     }
   };
-
-  const errorText = error && (
-    <Text textStyle="sm" color="fg.error" role="alert">
-      {error}
-    </Text>
-  );
 
   switch (step) {
     case 'info':
@@ -145,77 +139,38 @@ const VolunteerSignUp: React.FC = () => {
           description="Enter your information about your permanent residence below"
           onBack={back}
           onSubmit={next}
-          submitDisabled={
-            [residence.address, residence.city, residence.zipcode].some(
-              (value) => value.trim() === '',
-            ) || residence.homebase === ''
-          }
+          submitDisabled={!isResidenceComplete(residence)}
         >
-          <Grid templateColumns="2fr 1fr" columnGap="4" rowGap="5">
-            <Field.Root required>
-              <Field.Label>
-                Address
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <Input
-                size="sm"
-                autoComplete="street-address"
-                value={residence.address}
-                onChange={(event) =>
-                  updateResidence('address')(event.target.value)
-                }
-              />
-            </Field.Root>
-            <Field.Root required>
-              <Field.Label>
-                City
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <Input
-                size="sm"
-                autoComplete="address-level2"
-                value={residence.city}
-                onChange={(event) =>
-                  updateResidence('city')(event.target.value)
-                }
-              />
-            </Field.Root>
-            <Field.Root required>
-              <Field.Label>
-                Zip Code
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <Input
-                size="sm"
-                autoComplete="postal-code"
-                maxLength={10}
-                value={residence.zipcode}
-                onChange={(event) =>
-                  updateResidence('zipcode')(event.target.value)
-                }
-              />
-            </Field.Root>
-            <GridItem>
-              <HomebaseSelect
-                value={residence.homebase}
-                onChange={updateResidence('homebase')}
-              />
-            </GridItem>
-          </Grid>
+          <ResidenceFields value={residence} onChange={setResidence} />
         </SignUpLayout>
       );
 
     case 'household':
       return (
         <SignUpLayout
-          description="Enter information about your household"
+          description="Enter information about your household and neighborhood"
           onBack={back}
           onSubmit={next}
           submitDisabled={
-            fosterTypes.length === 0 || residentAnimals.trim() === ''
+            livelyNeighborhood === null ||
+            hasSeparateFosterRoom === null ||
+            fosterTypes.length === 0
           }
         >
           <Stack gap="5">
+            <YesNoField
+              label="Neighborhood Type"
+              yesLabel="Lively"
+              noLabel="Quiet"
+              value={livelyNeighborhood}
+              onChange={setLivelyNeighborhood}
+            />
+            <YesNoField
+              label="Do you have a separate room for fosters?"
+              value={hasSeparateFosterRoom}
+              onChange={setHasSeparateFosterRoom}
+            />
+            {/* Not in the design, but the backend requires it. */}
             <Field.Root required>
               <Field.Label>
                 Which animals would you like to foster?
@@ -225,6 +180,7 @@ const VolunteerSignUp: React.FC = () => {
                 {Object.values(FosterType).map((type) => (
                   <Checkbox.Root
                     key={type}
+                    size="sm"
                     checked={fosterTypes.includes(type)}
                     onCheckedChange={() => toggleFosterType(type)}
                   >
@@ -235,19 +191,19 @@ const VolunteerSignUp: React.FC = () => {
                 ))}
               </Stack>
             </Field.Root>
-            <Field.Root required>
-              <Field.Label>
-                Animals currently in your home
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <Textarea
-                size="sm"
-                placeholder="e.g. 1 dog, 2 cats, or none"
-                value={residentAnimals}
-                onChange={(event) => setResidentAnimals(event.target.value)}
-              />
-            </Field.Root>
           </Stack>
+        </SignUpLayout>
+      );
+
+    case 'inhabitants':
+      return (
+        <SignUpLayout
+          description="Enter information about the current inhabitants of your home"
+          onBack={back}
+          onSubmit={next}
+          submitDisabled={!isInhabitantsComplete(inhabitants)}
+        >
+          <InhabitantsFields value={inhabitants} onChange={setInhabitants} />
         </SignUpLayout>
       );
 
@@ -302,24 +258,11 @@ const VolunteerSignUp: React.FC = () => {
           submitDisabled={email === ''}
           submitting={submitting}
         >
-          <Field.Root invalid={error !== null}>
-            <InputGroup
-              startElement={<Mail size={16} strokeWidth={1.5} aria-hidden />}
-            >
-              <Input
-                size="sm"
-                type="email"
-                autoComplete="email"
-                placeholder="Email"
-                aria-label="Email"
-                value={info.email}
-                onChange={(event) =>
-                  setInfo({ ...info, email: event.target.value })
-                }
-              />
-            </InputGroup>
-          </Field.Root>
-          {errorText}
+          <AccountEmailField
+            value={info.email}
+            onChange={(newEmail) => setInfo({ ...info, email: newEmail })}
+            error={error}
+          />
         </SignUpLayout>
       );
 

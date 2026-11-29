@@ -8,6 +8,7 @@ import type {
   ConfirmSignUpBody,
   Coordinator,
   CreateCoordinatorBody,
+  CreateStaffBody,
   CreateVolunteerBody,
   CreateMatchBody,
   Match,
@@ -84,6 +85,14 @@ export class ApiClient {
 
   public async confirmCoordinator(body: ConfirmSignUpBody): Promise<void> {
     await this.post('/api/coordinators/confirm', body);
+  }
+
+  public async createStaff(body: CreateStaffBody): Promise<void> {
+    await this.post('/api/staff', body);
+  }
+
+  public async confirmStaff(body: ConfirmSignUpBody): Promise<void> {
+    await this.post('/api/staff/confirm', body);
   }
 
   public async createMatch(body: CreateMatchBody): Promise<Match> {

@@ -4,4 +4,5 @@ export enum ROUTES {
   CREATE_ACCOUNT = '/create-account',
   CREATE_VOLUNTEER_ACCOUNT = '/create-account/volunteer',
   CREATE_COORDINATOR_ACCOUNT = '/create-account/coordinator',
+  CREATE_STAFF_ACCOUNT = '/create-account/staff',
 }
