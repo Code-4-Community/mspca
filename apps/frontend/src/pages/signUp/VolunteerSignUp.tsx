@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Checkbox, Field, Stack, Textarea } from '@chakra-ui/react';
+import {
+  Checkbox,
+  Field,
+  Fieldset,
+  Stack,
+  Text,
+  Textarea,
+} from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
@@ -170,12 +177,15 @@ const VolunteerSignUp: React.FC = () => {
               value={hasSeparateFosterRoom}
               onChange={setHasSeparateFosterRoom}
             />
-            {/* Not in the design, but the backend requires it. */}
-            <Field.Root required>
-              <Field.Label>
+            {/* Not in the design, but the backend requires it. A Fieldset, not
+                a Field: checkboxes inside one Field all share its input id. */}
+            <Fieldset.Root>
+              <Fieldset.Legend textStyle="sm" fontWeight="medium" mb="2">
                 Which animals would you like to foster?
-                <Field.RequiredIndicator />
-              </Field.Label>
+                <Text as="span" color="fg.error" ms="1" aria-hidden>
+                  *
+                </Text>
+              </Fieldset.Legend>
               <Stack gap="2">
                 {Object.values(FosterType).map((type) => (
                   <Checkbox.Root
@@ -190,7 +200,7 @@ const VolunteerSignUp: React.FC = () => {
                   </Checkbox.Root>
                 ))}
               </Stack>
-            </Field.Root>
+            </Fieldset.Root>
           </Stack>
         </SignUpLayout>
       );
