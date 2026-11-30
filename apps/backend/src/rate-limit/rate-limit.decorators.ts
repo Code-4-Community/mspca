@@ -1,5 +1,6 @@
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import {
+  RateLimitOption,
   assertPositiveInteger,
   assertPositiveNumber,
 } from './rate-limit.utils';
@@ -28,8 +29,8 @@ export interface RateLimitOptions {
 export const RateLimit = (
   options: RateLimitOptions,
 ): MethodDecorator & ClassDecorator => {
-  assertPositiveInteger('limit', options.limit);
-  assertPositiveNumber('ttl', options.ttl);
+  assertPositiveInteger(RateLimitOption.LIMIT, options.limit);
+  assertPositiveNumber(RateLimitOption.TTL, options.ttl);
 
   return Throttle({ default: { limit: options.limit, ttl: options.ttl } });
 };

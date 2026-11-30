@@ -1,6 +1,7 @@
 import { Controller, ExecutionContext, Get } from '@nestjs/common';
 import { Public } from '../aws/cognito/cognito.decorator';
 import {
+  RateLimitOption,
   assertPositiveInteger,
   assertPositiveNumber,
   isPublicRoute,
@@ -74,11 +75,11 @@ describe('isPublicRoute', () => {
 
 describe('assertPositiveInteger', () => {
   it('accepts a positive integer', () => {
-    expect(() => assertPositiveInteger('limit', 3)).not.toThrow();
+    expect(() => assertPositiveInteger(RateLimitOption.LIMIT, 3)).not.toThrow();
   });
 
   it.each([1.5, 0])('throws for %p', (value) => {
-    expect(() => assertPositiveInteger('limit', value)).toThrow(
+    expect(() => assertPositiveInteger(RateLimitOption.LIMIT, value)).toThrow(
       new Error(
         `Invalid rate limit: limit must be a positive integer, received ${String(
           value,
@@ -90,11 +91,11 @@ describe('assertPositiveInteger', () => {
 
 describe('assertPositiveNumber', () => {
   it('accepts a positive non-integer', () => {
-    expect(() => assertPositiveNumber('ttl', 1.5)).not.toThrow();
+    expect(() => assertPositiveNumber(RateLimitOption.TTL, 1.5)).not.toThrow();
   });
 
   it.each([0, Infinity])('throws for %p', (value) => {
-    expect(() => assertPositiveNumber('ttl', value)).toThrow(
+    expect(() => assertPositiveNumber(RateLimitOption.TTL, value)).toThrow(
       new Error(
         `Invalid rate limit: ttl must be a positive number, received ${String(
           value,

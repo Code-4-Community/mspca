@@ -20,6 +20,10 @@ export class AuthThenRateLimitGuard implements CanActivate {
   /**
    * Runs authentication, then rate limiting.
    *
+   * `@Public()` routes always pass the authentication step, because
+   * CognitoJWTGuard skips token verification for them, so they are only rate
+   * limited (by IP address).
+   *
    * A request that fails authentication is still counted against the rate
    * limit, by IP address, before the authentication error is rethrown. So
    * unauthenticated spam gets 429 once it's over the limit, while logged-in

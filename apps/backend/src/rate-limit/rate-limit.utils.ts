@@ -43,13 +43,24 @@ export const DEFAULT_THROTTLERS: ThrottlerOptions[] = [
 ];
 
 /**
+ * The @RateLimit() options that get validated, named in validation error messages.
+ */
+export enum RateLimitOption {
+  LIMIT = 'limit',
+  TTL = 'ttl',
+}
+
+/**
  * Checks that a rate limit option is a positive integer.
  *
  * @param name - The option being checked, used in the error message.
  * @param value - The value to check.
  * @throws {Error} If `value` is not a positive integer.
  */
-export function assertPositiveInteger(name: string, value: number): void {
+export function assertPositiveInteger(
+  name: RateLimitOption,
+  value: number,
+): void {
   if (!Number.isInteger(value) || value <= 0) {
     throw new Error(
       `Invalid rate limit: ${name} must be a positive integer, received ${String(
@@ -66,7 +77,10 @@ export function assertPositiveInteger(name: string, value: number): void {
  * @param value - The value to check.
  * @throws {Error} If `value` is not a positive, finite number.
  */
-export function assertPositiveNumber(name: string, value: number): void {
+export function assertPositiveNumber(
+  name: RateLimitOption,
+  value: number,
+): void {
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error(
       `Invalid rate limit: ${name} must be a positive number, received ${String(

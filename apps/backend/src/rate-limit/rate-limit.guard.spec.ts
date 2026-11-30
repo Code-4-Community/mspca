@@ -26,7 +26,6 @@ import {
   isPublicRoute,
 } from './rate-limit.utils';
 
-// jwks-rsa's ESM dependency can't be parsed by Jest, so it's stubbed (as in cognito.module.spec.ts).
 jest.mock('jwks-rsa', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -109,13 +108,11 @@ class ProtectedTestController {
 describe('RateLimitGuard', () => {
   let app: INestApplication;
 
-  // A fresh app per test resets the in-memory request counts.
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [ThrottlerModule.forRoot(DEFAULT_THROTTLERS)],
       controllers: [PublicTestController, ProtectedTestController],
       providers: [
-        // Same wiring as CognitoModule, with FakeAuthGuard in place of CognitoJWTGuard.
         { provide: CognitoJWTGuard, useClass: FakeAuthGuard },
         RateLimitGuard,
         { provide: APP_GUARD, useClass: AuthThenRateLimitGuard },
@@ -246,7 +243,7 @@ describe('RateLimitGuard', () => {
     });
   });
 
-  describe('requests without an IP address', () => {
+  describe('getTracker', () => {
     let warn: jest.SpyInstance;
 
     beforeEach(() => {
@@ -257,7 +254,30 @@ describe('RateLimitGuard', () => {
       warn.mockRestore();
     });
 
-    it('counts the request under a shared key and logs a warning', async () => {
+    it('counts a logged-in user by their Cognito sub', async () => {
+      const guard = app.get(RateLimitGuard);
+
+      const tracker = await guard['getTracker']({
+        ip: '203.0.113.7',
+        user: { sub: 'cognito-sub-123' },
+      } as unknown as Request);
+
+      expect(tracker).toBe('user:cognito-sub-123');
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the IP address when the request has no user', async () => {
+      const guard = app.get(RateLimitGuard);
+
+      const tracker = await guard['getTracker']({
+        ip: '203.0.113.7',
+      } as unknown as Request);
+
+      expect(tracker).toBe('ip:203.0.113.7');
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('counts a request with no IP address under a shared key and logs a warning', async () => {
       const guard = app.get(RateLimitGuard);
 
       const tracker = await guard['getTracker']({
@@ -269,17 +289,6 @@ describe('RateLimitGuard', () => {
       expect(warn).toHaveBeenCalledWith(
         'Request has no IP address, so it is rate limited under the shared key "ip:unknown"',
       );
-    });
-
-    it('does not log a warning when the request has an IP address', async () => {
-      const guard = app.get(RateLimitGuard);
-
-      const tracker = await guard['getTracker']({
-        ip: '203.0.113.7',
-      } as unknown as Request);
-
-      expect(tracker).toBe('ip:203.0.113.7');
-      expect(warn).not.toHaveBeenCalled();
     });
   });
 });

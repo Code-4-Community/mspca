@@ -4,20 +4,21 @@ import { Request } from 'express';
 import { AccessTokenPayload } from '../aws/cognito/cognito.types';
 
 /**
- * Global rate limiting guard.
- *
- * Extends ThrottlerGuard to choose who each request is counted against:
+ * Rate limiting guard that chooses who each request is counted against:
  * - a logged-in user (request.user set by CognitoJWTGuard) is counted by their
- *   Cognito user ID (`sub`), so people sharing a network don't share a limit
+ *   Cognito `sub`, so people sharing a network don't share a limit
  * - everyone else is counted by IP address. This covers public routes, where
- *   CognitoJWTGuard never sets request.user, and local development with
- *   AUTH_DISABLED=true
+ *   CognitoJWTGuard never sets request.user, failed authentications, and local
+ *   development with AUTH_DISABLED=true
+ *
+ * `logger` overrides ThrottlerGuard's own protected logger, so this guard's
+ * messages are labeled RateLimitGuard.
  *
  * Must run after CognitoJWTGuard so request.user is already set; see AuthThenRateLimitGuard.
  */
 @Injectable()
 export class RateLimitGuard extends ThrottlerGuard {
-  private readonly trackerLogger = new Logger(RateLimitGuard.name);
+  protected logger = new Logger(RateLimitGuard.name);
 
   /**
    * Picks the key a request is counted under.
@@ -33,12 +34,12 @@ export class RateLimitGuard extends ThrottlerGuard {
   protected async getTracker(
     req: Request & { user?: AccessTokenPayload },
   ): Promise<string> {
-    const userId = req.user?.sub;
-    if (userId) {
-      return `user:${userId}`;
+    const userSub = req.user?.sub;
+    if (userSub) {
+      return `user:${userSub}`;
     }
     if (!req.ip) {
-      this.trackerLogger.warn(
+      this.logger.warn(
         'Request has no IP address, so it is rate limited under the shared key "ip:unknown"',
       );
       return 'ip:unknown';

@@ -1,10 +1,13 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  HttpStatus,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 import { CognitoJWTGuard } from '../aws/cognito/cognito.guard';
 import { AuthThenRateLimitGuard } from './auth-then-rate-limit.guard';
 import { RateLimitGuard } from './rate-limit.guard';
 
-// jwks-rsa's ESM dependency can't be parsed by Jest, so it's stubbed (as in cognito.module.spec.ts).
 jest.mock('jwks-rsa', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -61,18 +64,18 @@ describe('AuthThenRateLimitGuard', () => {
     rateLimitGuard.canActivate.mockRejectedValue(throttlerError);
 
     await expect(guard.canActivate(context)).rejects.toBe(throttlerError);
-
+    expect(throttlerError.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
     expect(authGuard.canActivate).toHaveBeenCalledTimes(1);
     expect(rateLimitGuard.canActivate).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects when an authenticated request is over the rate limit', async () => {
+  it('rejects with 429 when an authenticated request is over the rate limit', async () => {
     const error = new ThrottlerException();
     authGuard.canActivate.mockResolvedValue(true);
     rateLimitGuard.canActivate.mockRejectedValue(error);
 
     await expect(guard.canActivate(context)).rejects.toBe(error);
-
+    expect(error.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
     expect(authGuard.canActivate).toHaveBeenCalledTimes(1);
     expect(rateLimitGuard.canActivate).toHaveBeenCalledTimes(1);
   });
