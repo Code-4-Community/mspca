@@ -11,6 +11,8 @@ import AnimalAvailability from '@pages/AnimalAvailability';
 import SignIn from '@pages/SignIn';
 import RequireAuth from './auth/RequireAuth';
 import { ROUTES } from './routes';
+import ConfirmEmail from './pages/ConfirmEmail';
+import ResetPassword from './pages/ResetPassword';
 
 export const routes: RouteObject[] = [
   // Public: no sign-in needed, no navbar.
@@ -18,6 +20,16 @@ export const routes: RouteObject[] = [
     path: ROUTES.SIGN_IN,
     element: <SignIn />,
     // Catches errors on the sign-in page.
+    errorElement: <NotFound />,
+  },
+  {
+    path: ROUTES.CONFIRM_EMAIL,
+    element: <ConfirmEmail />,
+    errorElement: <NotFound />,
+  },
+  {
+    path: ROUTES.RESET_PASSWORD,
+    element: <ResetPassword />,
     errorElement: <NotFound />,
   },
 
