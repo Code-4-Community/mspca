@@ -34,18 +34,9 @@ check() {}
 - `limit` must be a positive integer. `ttl` is the window length in milliseconds and must be a positive number; use the `minutes()` / `seconds()` helpers. An invalid value throws when the app starts, so it won't boot with a broken limit.
 - Prefer these over the package's `@Throttle()` and `@SkipThrottle()`, so every custom limit gets validated.
 
-Current custom limits:
-
-| Route                                                    | Limit            |
-| -------------------------------------------------------- | ---------------- |
-| `POST /volunteers`, `POST /coordinators`                 | 3 per 10 minutes |
-| `POST /volunteers/confirm`, `POST /coordinators/confirm` | 5 per 10 minutes |
-
-Account creation is strictest because every call makes Cognito send a verification email. On the confirm routes, a 429 can come from this rate limit or from Cognito's own limit on wrong codes; clients should treat both as "try again later."
-
 ## How a request is handled
 
-1. `AuthThenRateLimitGuard`, the app's only global guard, runs `CognitoJWTGuard`.
+1. `AuthThenRateLimitGuard`, the app's only global guard, runs `CognitoJWTGuard`. `@Public()` routes always pass this step, since `CognitoJWTGuard` skips token verification for them.
 2. **If authentication succeeds**, it runs `RateLimitGuard`, which counts the request under the user's ID (or under the IP on public routes, and when auth is disabled). Over the limit returns `429`.
 3. **If authentication fails**, it still runs `RateLimitGuard`, which counts the request by IP since there's no user. Under the limit, the original `401` is returned. Over the limit returns `429`, so spam with missing or invalid tokens gets cut off too.
 
@@ -62,9 +53,11 @@ Authentication must run first: `request.user` only exists after `CognitoJWTGuard
 
 `CognitoModule` wires these up: it imports `ThrottlerModule.forRoot(DEFAULT_THROTTLERS)`, provides both guards, and registers `AuthThenRateLimitGuard` as the global guard.
 
+| `rate-limit.module.ts` | `RateLimitModule`, which sets up the default throttler and provides `RateLimitGuard`. |
+
 ## Testing
 
-- `rate-limit.guard.spec.ts` runs a small app with the real `AuthThenRateLimitGuard`, and a `FakeAuthGuard` standing in for `CognitoJWTGuard`. Tests act as a logged-in user with the `x-test-user` header, or fail authentication with `x-test-auth-fail`. It covers both defaults, custom limits (under, at, and over), skipping, counting by IP vs. user, failed authentications, and the missing-IP case.
+- `rate-limit.guard.spec.ts` runs a small app with the real `RateLimitModule` and `AuthThenRateLimitGuard`, and a `FakeAuthGuard` standing in for `CognitoJWTGuard`. Tests act as a logged-in user with the `x-test-user` header, or fail authentication with `x-test-auth-fail`. It covers both defaults, custom limits (under, at, and over), skipping, counting by IP vs. user, failed authentications, and the missing-IP case.
 - `auth-then-rate-limit.guard.spec.ts` checks the order and each pass/fail combination of the two guards.
 - `rate-limit.decorators.spec.ts` and `rate-limit.utils.spec.ts` cover validation and `isPublicRoute()`.
 - Controller unit tests need no setup for rate limiting, since the global guard isn't created in them.

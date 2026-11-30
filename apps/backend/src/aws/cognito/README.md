@@ -74,12 +74,12 @@ export const REQUIRED_ENV_VARS_WHEN_ENABLED = ['COGNITO_USER_POOL_ID', 'COGNITO_
 ### Auth model
 
 - **Verification** — `CognitoJWTGuard` is the only component that validates JWTs (See [Token validation](#token-validation))
-- **Global guard** — `CognitoModule` registers `AuthThenRateLimitGuard` as the app's only `APP_GUARD`. It runs `CognitoJWTGuard`, then `RateLimitGuard`, so every route is protected and rate limited by default. You do **not** need `@UseGuards(...)` on controllers.
+- **Global guard** — `AppModule` registers `AuthThenRateLimitGuard` as the app's only `APP_GUARD`. It runs `CognitoJWTGuard` (provided by `CognitoModule`), then `RateLimitGuard` (provided by `RateLimitModule`), so every route is protected and rate limited by default. You do **not** need `@UseGuards(...)` on controllers.
 - **`request.user`** — After a successful check, the guard sets `request.user` to the decoded JWT payload (`AccessTokenPayload`: `sub`, `client_id`, `cognito:groups`, `token_use`, etc.)
 
 ### Using Cognito in your app (recommended + implemented: global guard)
 
-`CognitoModule` is already imported into `AppModule`, so there is nothing to wire up. That import is what enables auth app-wide and exports `CognitoService` for reading `request.user`:
+`CognitoModule` is already imported into `AppModule`, and `AppModule` registers the global guard that runs `CognitoJWTGuard` (see [Auth model](#auth-model)), so there is nothing to wire up. `CognitoModule` exports `CognitoService` for reading `request.user`:
 
 > [!IMPORTANT]
 > Note: This has already been implemented by default
