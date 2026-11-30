@@ -51,7 +51,7 @@ Authentication must run first: `request.user` only exists after `CognitoJWTGuard
 | `rate-limit.guard.ts`           | `RateLimitGuard`, which extends `ThrottlerGuard` and overrides `getTracker()` to count by `user:<sub>` or `ip:<address>`.                                                                                                               |
 | `auth-then-rate-limit.guard.ts` | `AuthThenRateLimitGuard`, which runs authentication and rate limiting in order (see above).                                                                                                                                             |
 
-`CognitoModule` wires these up: it imports `ThrottlerModule.forRoot(DEFAULT_THROTTLERS)`, provides both guards, and registers `AuthThenRateLimitGuard` as the global guard.
+`RateLimitModule` and `CognitoModule` are independent: `RateLimitModule` provides `RateLimitGuard`, and `CognitoModule` provides `CognitoJWTGuard`. `AppModule` imports both and registers `AuthThenRateLimitGuard` as the global guard.
 
 | `rate-limit.module.ts` | `RateLimitModule`, which sets up the default throttler and provides `RateLimitGuard`. |
 
