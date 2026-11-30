@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { ThrottlerModule, minutes } from '@nestjs/throttler';
+import { minutes } from '@nestjs/throttler';
 import { Request } from 'express';
 import request from 'supertest';
 import { CognitoJWTGuard } from '../aws/cognito/cognito.guard';
@@ -19,8 +19,8 @@ import { AccessTokenPayload } from '../aws/cognito/cognito.types';
 import { AuthThenRateLimitGuard } from './auth-then-rate-limit.guard';
 import { RateLimit, SkipRateLimit } from './rate-limit.decorators';
 import { RateLimitGuard } from './rate-limit.guard';
+import { RateLimitModule } from './rate-limit.module';
 import {
-  DEFAULT_THROTTLERS,
   PROTECTED_DEFAULT_LIMIT,
   PUBLIC_DEFAULT_LIMIT,
   isPublicRoute,
@@ -110,11 +110,10 @@ describe('RateLimitGuard', () => {
 
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [ThrottlerModule.forRoot(DEFAULT_THROTTLERS)],
+      imports: [RateLimitModule],
       controllers: [PublicTestController, ProtectedTestController],
       providers: [
         { provide: CognitoJWTGuard, useClass: FakeAuthGuard },
-        RateLimitGuard,
         { provide: APP_GUARD, useClass: AuthThenRateLimitGuard },
       ],
     }).compile();

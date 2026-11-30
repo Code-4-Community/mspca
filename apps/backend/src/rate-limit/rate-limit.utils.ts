@@ -27,7 +27,7 @@ export function isPublicRoute(context: ExecutionContext): boolean {
 }
 
 /**
- * Default rate limit, passed to ThrottlerModule.forRoot() in CognitoModule.
+ * Default rate limit, passed to ThrottlerModule.forRoot() in RateLimitModule.
  *
  * A single throttler whose limit depends on the route type: PUBLIC_DEFAULT_LIMIT
  * per minute for @Public() routes, and PROTECTED_DEFAULT_LIMIT per minute for
