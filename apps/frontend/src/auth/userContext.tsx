@@ -4,23 +4,27 @@ import { useAuthenticator } from '@aws-amplify/ui-react';
 import apiClient from '@api/apiClient';
 import type { AuthenticatedUser } from '../types';
 import { isAuthEnabled } from './auth.config';
+import { isAccountInactive } from './accountStatus';
 
 type UserContextValue = {
   /** The signed-in user and their role, or null if no one is signed in. */
   currentUser: AuthenticatedUser | null;
   /** True while we're still finding out who is signed in. */
   loading: boolean;
+  /** True if Cognito signed someone in but their account is inactive. */
+  accountInactive: boolean;
 };
 
 /** Where the GET /api/auth/me request for the signed-in user is at. */
 type FetchState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'done'; user: AuthenticatedUser | null };
+  | { status: 'done'; user: AuthenticatedUser | null; inactive: boolean };
 
 const UserContext = createContext<UserContextValue>({
   currentUser: null,
   loading: false,
+  accountInactive: false,
 });
 
 /**
@@ -50,12 +54,19 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
     const loadCurrentUser = async () => {
       try {
         const user = await apiClient.getMe();
-        if (!cancelled) setFetchState({ status: 'done', user });
+        if (cancelled) return;
+        // Cognito still lets inactive users sign in, since deactivating only
+        // changes their status in the database, so they're stopped here.
+        if (isAccountInactive(user)) {
+          setFetchState({ status: 'done', user: null, inactive: true });
+        } else {
+          setFetchState({ status: 'done', user, inactive: false });
+        }
       } catch (error) {
         if (!cancelled) {
           // TODO: replace with an error toast once we have one.
           console.error('Failed to load the signed-in user', error);
-          setFetchState({ status: 'done', user: null });
+          setFetchState({ status: 'done', user: null, inactive: false });
         }
       }
     };
@@ -75,6 +86,7 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
   const state: FetchState =
     authStatus === 'authenticated' ? fetchState : { status: 'idle' };
 
+  const accountInactive = state.status === 'done' && state.inactive;
   const currentUser = state.status === 'done' ? state.user : null;
   const loading = authStatus === 'configuring' || state.status === 'loading';
 
@@ -82,7 +94,7 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
   // this Provider and gives it to every component below that reads
   // UserContext (through useCurrentUser), re-rendering them when it changes.
   return (
-    <UserContext.Provider value={{ currentUser, loading }}>
+    <UserContext.Provider value={{ currentUser, loading, accountInactive }}>
       {children}
     </UserContext.Provider>
   );
@@ -99,7 +111,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   if (!isAuthEnabled()) {
     return (
-      <UserContext.Provider value={{ currentUser: null, loading: false }}>
+      <UserContext.Provider
+        value={{ currentUser: null, loading: false, accountInactive: false }}
+      >
         {children}
       </UserContext.Provider>
     );

@@ -1,12 +1,17 @@
-import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Checkbox, Field, Flex, Stack } from '@chakra-ui/react';
 import { LockKeyhole, Mail } from 'lucide-react';
 import { useAuthenticator } from '@aws-amplify/ui-react';
 import { signIn, signOut } from 'aws-amplify/auth';
 
 import { useCurrentUser } from '../auth/userContext';
-import { getSignInErrorMessage } from '../auth/signInErrors';
+import {
+  DEFAULT_SIGN_IN_ERROR_MESSAGE,
+  getSignInErrorMessage,
+  INACTIVE_ACCOUNT_MESSAGE,
+  isUserNotConfirmedError,
+} from '../auth/signInErrors';
 import AuthLayout from '../components/auth/AuthLayout';
 import {
   AuthErrorText,
@@ -17,19 +22,33 @@ import {
   SecondaryButton,
 } from '../components/auth/AuthElements';
 import { ROUTES } from '../routes';
+
 /**
  * Email and password sign-in, built from the Lo-Fi. Remember me, forgot
  * password, and create account are shown but not implemented yet.
  */
 const SignIn: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { authStatus } = useAuthenticator((context) => [context.authStatus]);
-  const { currentUser, loading } = useCurrentUser();
+  const { currentUser, loading, accountInactive } = useCurrentUser();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // An inactive user got past Cognito but not /api/auth/me, so sign them out.
+  // While they're still signed in, the message comes straight from
+  // accountInactive (see shownError below). Signing out resets that flag, so
+  // the message is copied into error state once sign-out settles, keeping it
+  // on screen afterwards.
+  useEffect(() => {
+    if (!accountInactive) return;
+    signOut()
+      .catch((err) => console.error('Failed to sign out', err))
+      .finally(() => setError(INACTIVE_ACCOUNT_MESSAGE));
+  }, [accountInactive]);
 
   // Once the user is loaded, go back to the page they were trying to reach.
   if (currentUser) {
@@ -40,8 +59,12 @@ const SignIn: React.FC = () => {
   // Cognito accepted the sign-in, but /api/auth/me couldn't load the user
   // (e.g. they have no role, or no matching record).
   const accountMissing =
-    authStatus === 'authenticated' && !loading && currentUser === null;
+    authStatus === 'authenticated' &&
+    !loading &&
+    currentUser === null &&
+    !accountInactive;
   const checkingAccount = authStatus === 'authenticated' && loading;
+  const shownError = accountInactive ? INACTIVE_ACCOUNT_MESSAGE : error;
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     // Stops the browser from reloading the page, its default for forms.
@@ -49,10 +72,37 @@ const SignIn: React.FC = () => {
     setError(null);
     setSubmitting(true);
 
+    const trimmedEmail = email.trim();
+    const from = (location.state as { from?: string } | null)?.from;
+
+    // Unconfirmed users verify their email first, then come back to sign in.
+    const goToConfirmEmail = () =>
+      navigate(ROUTES.CONFIRM_EMAIL, { state: { email: trimmedEmail, from } });
+
     try {
-      // TODO: handle signIn's nextStep (e.g. email verification) in a future ticket.
-      await signIn({ username: email.trim(), password });
+      const { nextStep } = await signIn({ username: trimmedEmail, password });
+
+      switch (nextStep.signInStep) {
+        case 'DONE':
+          // authStatus changes, the user context loads /api/auth/me, and the
+          // redirect at the top of this component takes over.
+          break;
+        case 'CONFIRM_SIGN_UP':
+          goToConfirmEmail();
+          break;
+        case 'RESET_PASSWORD':
+          navigate(ROUTES.RESET_PASSWORD, { state: { email: trimmedEmail } });
+          break;
+        default:
+          // Other steps (e.g. MFA, or a new password required for
+          // admin-created users) aren't supported yet.
+          setError(DEFAULT_SIGN_IN_ERROR_MESSAGE);
+      }
     } catch (err) {
+      if (isUserNotConfirmedError(err)) {
+        goToConfirmEmail();
+        return;
+      }
       setError(getSignInErrorMessage(err));
     } finally {
       setSubmitting(false);
@@ -89,9 +139,9 @@ const SignIn: React.FC = () => {
             <Stack gap="12">
               <Stack gap="4">
                 <Stack gap="2">
-                  {error && <AuthErrorText>{error}</AuthErrorText>}
+                  {shownError && <AuthErrorText>{shownError}</AuthErrorText>}
                   <Stack gap="4">
-                    <Field.Root invalid={error !== null}>
+                    <Field.Root invalid={shownError !== null}>
                       <AuthInput
                         icon={<Mail size={16} strokeWidth={1.5} aria-hidden />}
                         type="email"
@@ -102,7 +152,7 @@ const SignIn: React.FC = () => {
                         onChange={(event) => setEmail(event.target.value)}
                       />
                     </Field.Root>
-                    <Field.Root invalid={error !== null}>
+                    <Field.Root invalid={shownError !== null}>
                       <AuthInput
                         icon={
                           <LockKeyhole
