@@ -1,22 +1,22 @@
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import {
-  Button,
-  Field,
-  Flex,
-  Heading,
-  Input,
-  InputGroup,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
-import { Mail } from 'lucide-react';
+import { Checkbox, Field, Flex, Stack } from '@chakra-ui/react';
+import { LockKeyhole, Mail } from 'lucide-react';
 import { useAuthenticator } from '@aws-amplify/ui-react';
 import { signIn, signOut } from 'aws-amplify/auth';
 
 import { useCurrentUser } from '../auth/userContext';
 import { getSignInErrorMessage } from '../auth/signInErrors';
 import AuthLayout from '../components/auth/AuthLayout';
+import {
+  AuthErrorText,
+  AuthHeader,
+  AuthInput,
+  AuthLink,
+  PrimaryButton,
+  SecondaryButton,
+} from '../components/auth/AuthElements';
+import { ROUTES } from '../routes';
 /**
  * Email and password sign-in, built from the Lo-Fi. Remember me, forgot
  * password, and create account are shown but not implemented yet.
@@ -70,86 +70,92 @@ const SignIn: React.FC = () => {
 
   return (
     <AuthLayout>
-      <Stack gap="9">
-        <Stack gap="2">
-          <Heading as="h1" textStyle="h4" fontWeight="bold">
-            Sign in
-          </Heading>
-          <Text textStyle="body-sm" color="fg.muted">
-            Enter your email and password to bring home an animal in need
-          </Text>
-        </Stack>
+      <Stack gap="12">
+        <AuthHeader
+          title="Sign in"
+          description="Enter your email and password to bring home an animal in need"
+        />
 
         {accountMissing ? (
           <Stack gap="4">
-            <Text role="alert" color="fg.error">
+            <AuthErrorText>
               An error signing you in has occurred, please contact an MSPCA
               staff member.
-            </Text>
-            <Button variant="outline" onClick={handleSignOut}>
-              Sign out
-            </Button>
+            </AuthErrorText>
+            <SecondaryButton onClick={handleSignOut}>Sign out</SecondaryButton>
           </Stack>
         ) : (
-          <form onSubmit={handleSubmit}>
-            <Stack gap="4">
-              <Field.Root invalid={error !== null}>
-                <InputGroup
-                  startElement={
-                    <Mail size={16} strokeWidth={1.5} aria-hidden />
-                  }
+          <form onSubmit={handleSubmit} noValidate>
+            <Stack gap="12">
+              <Stack gap="4">
+                <Stack gap="2">
+                  {error && <AuthErrorText>{error}</AuthErrorText>}
+                  <Stack gap="4">
+                    <Field.Root invalid={error !== null}>
+                      <AuthInput
+                        icon={<Mail size={16} strokeWidth={1.5} aria-hidden />}
+                        type="email"
+                        autoComplete="email"
+                        placeholder="Email"
+                        aria-label="Email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                      />
+                    </Field.Root>
+                    <Field.Root invalid={error !== null}>
+                      <AuthInput
+                        icon={
+                          <LockKeyhole
+                            size={16}
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        }
+                        type="password"
+                        autoComplete="current-password"
+                        placeholder="Password"
+                        aria-label="Password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                      />
+                    </Field.Root>
+                  </Stack>
+                </Stack>
+
+                <Flex justify="space-between" align="center">
+                  {/* TODO: remember me isn't wired up yet; Amplify needs device tracking for it. */}
+                  <Checkbox.Root size="sm">
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control
+                      bg="gray.0"
+                      borderColor="gray.200"
+                      borderRadius="2px"
+                      _checked={{ bg: 'blue.blue3', borderColor: 'blue.blue3' }}
+                    />
+                    <Checkbox.Label
+                      textStyle="xs"
+                      fontWeight="medium"
+                      color="neutrals.black"
+                    >
+                      Remember me
+                    </Checkbox.Label>
+                  </Checkbox.Root>
+                  <AuthLink to={ROUTES.RESET_PASSWORD}>
+                    Forgot password
+                  </AuthLink>
+                </Flex>
+              </Stack>
+
+              <Stack gap="4">
+                <PrimaryButton
+                  type="submit"
+                  loading={submitting || checkingAccount}
                 >
-                  <Input
-                    size="sm"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="Email"
-                    aria-label="Email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </InputGroup>
-              </Field.Root>
-
-              <Field.Root invalid={error !== null}>
-                {/* The Lo-Fi uses the envelope icon for the password too. */}
-                <InputGroup
-                  startElement={
-                    <Mail size={16} strokeWidth={1.5} aria-hidden />
-                  }
-                >
-                  <Input
-                    size="sm"
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="Password"
-                    aria-label="Password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </InputGroup>
-                <Field.ErrorText>{error}</Field.ErrorText>
-              </Field.Root>
-            </Stack>
-
-            {/* TODO: implement remember me and forgot password. */}
-            <Flex justify="space-between" mt="3">
-              <Text textStyle="xs" fontWeight="medium">
-                Remember me
-              </Text>
-              <Text textStyle="xs" fontWeight="medium">
-                Forgot password
-              </Text>
-            </Flex>
-
-            <Stack gap="4" mt="9">
-              <Button type="submit" loading={submitting || checkingAccount}>
-                Log in
-              </Button>
-              {/* TODO: link to the create account flow. */}
-              <Button type="button" variant="outline">
-                Create Account
-              </Button>
+                  Log in
+                </PrimaryButton>
+                {/* TODO: link to the create account flow. */}
+                <SecondaryButton type="button">Create Account</SecondaryButton>
+              </Stack>
             </Stack>
           </form>
         )}

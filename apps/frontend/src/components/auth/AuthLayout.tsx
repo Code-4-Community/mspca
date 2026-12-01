@@ -32,7 +32,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => (
     <Box
       display={{ base: 'none', lg: 'block' }}
       flex="1"
-      bg="gray.200"
+      bg="placeholder.image"
       borderRadius="3xl"
     />
   </Flex>
