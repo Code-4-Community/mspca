@@ -5,6 +5,11 @@ import { isAuthEnabled } from '../auth/auth.config';
 import type {
   Animal,
   AuthenticatedUser,
+  ConfirmSignUpBody,
+  Coordinator,
+  CreateCoordinatorBody,
+  CreateStaffBody,
+  CreateVolunteerBody,
   CreateMatchBody,
   Match,
   Volunteer,
@@ -62,6 +67,32 @@ export class ApiClient {
 
   public async getVolunteer(volunteerId: number): Promise<Volunteer> {
     return this.get(`/api/volunteers/${volunteerId}`) as Promise<Volunteer>;
+  }
+
+  public async createVolunteer(body: CreateVolunteerBody): Promise<Volunteer> {
+    return this.post('/api/volunteers', body) as Promise<Volunteer>;
+  }
+
+  public async confirmVolunteer(body: ConfirmSignUpBody): Promise<void> {
+    await this.post('/api/volunteers/confirm', body);
+  }
+
+  public async createCoordinator(
+    body: CreateCoordinatorBody,
+  ): Promise<Coordinator> {
+    return this.post('/api/coordinators', body) as Promise<Coordinator>;
+  }
+
+  public async confirmCoordinator(body: ConfirmSignUpBody): Promise<void> {
+    await this.post('/api/coordinators/confirm', body);
+  }
+
+  public async createStaff(body: CreateStaffBody): Promise<void> {
+    await this.post('/api/staff', body);
+  }
+
+  public async confirmStaff(body: ConfirmSignUpBody): Promise<void> {
+    await this.post('/api/staff/confirm', body);
   }
 
   public async createMatch(body: CreateMatchBody): Promise<Match> {
