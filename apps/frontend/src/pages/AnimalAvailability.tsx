@@ -39,7 +39,6 @@ import {
  * under the navbar and the cards sit in a `BottomSheet` over it.
  */
 const AnimalAvailability: React.FC = () => {
-  // Below the `lg` breakpoint the page switches to the mobile layout.
   const isMobile = useBreakpointValue(
     { base: true, lg: false },
     { ssr: false },
@@ -88,7 +87,6 @@ const AnimalAvailability: React.FC = () => {
     <HomebaseMap onToggle={toggleLocation} scrollWheelZoom={!isMobile} />
   );
 
-  // Spinner, error, empty states or the grid of cards.
   const animalList = loading ? (
     <Flex justify="center" py="20">
       <Spinner size="xl" color="blue.primary" />
@@ -150,8 +148,6 @@ const AnimalAvailability: React.FC = () => {
     />
   );
 
-  // Mobile: the map fills the space under the navbar and the animals sit in a
-  // bottom sheet over it.
   if (isMobile) {
     return (
       <Flex direction="column" flex="1" minH="0" bg="bg.muted">

@@ -9,25 +9,23 @@ import { HOMEBASE_POSITIONS } from '@utils/homebases';
 import pin from '../assets/map-pin.png';
 
 const PIN_SIZE = 36;
-
-// Keeps the map around New England, so it can't be zoomed or panned away.
 const MIN_ZOOM = 6;
 const MAX_BOUNDS: L.LatLngBoundsExpression = [
   [40.5, -74.5],
   [47.5, -66.8],
 ];
-
-// Zoom used when the map shows a single homebase.
 const SINGLE_PIN_ZOOM = 10;
 
 const pinIcon = L.icon({
   iconUrl: pin,
   iconSize: [PIN_SIZE, PIN_SIZE],
-  // The tip of the pin sits on the homebase.
   iconAnchor: [PIN_SIZE / 2, PIN_SIZE],
 });
 
-// On mobile, scrolling the bottom sheet over the map shouldn't zoom it.
+/**
+ * Turns the map's scroll-wheel zoom on or off. Used on mobile so scrolling the
+ * bottom sheet over the map doesn't zoom it.
+ */
 const ScrollZoomGuard: React.FC<{ enabled: boolean }> = ({ enabled }) => {
   const map = useMap();
 
@@ -50,8 +48,10 @@ interface HomebaseMapProps {
 
 /**
  * A map of New England with a pin on each homebase in `homebases` (all of
- * them by default). Clicking a pin calls `onToggle`. With one homebase the map
- * centres on it; otherwise it fits all the pins.
+ * them by default), with the tip of each pin on its homebase. Clicking a pin
+ * calls `onToggle`. With one homebase the map centres on it at a closer zoom;
+ * otherwise it fits all the pins. Zooming out and panning are limited to New
+ * England. Set `scrollWheelZoom` to false to stop the scroll wheel zooming it.
  */
 const HomebaseMap: React.FC<HomebaseMapProps> = ({
   homebases = Object.values(Homebase),

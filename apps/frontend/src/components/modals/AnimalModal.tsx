@@ -33,11 +33,14 @@ interface AnimalModalProps {
  * restriction tags and foster bio. At the bottom the volunteer can type
  * optional comments and press Apply to submit a match request for the animal
  * (`apiClient.createMatch`); the modal closes once the request succeeds, and
- * Back closes it too. Pass `animal={null}` to keep it closed. The form resets
- * whenever a different animal is opened.
+ * Back closes it too. Pass `animal={null}` to keep it closed. Comments are kept
+ * per animal, so closing and reopening the same animal keeps what was typed,
+ * while another animal starts blank. They're cleared once the request succeeds.
  */
 const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
-  const [comments, setComments] = useState('');
+  const [commentsByAnimal, setCommentsByAnimal] = useState<
+    Record<number, string>
+  >({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { currentUser } = useCurrentUser();
@@ -46,8 +49,12 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
       ? currentUser.user.volunteerId
       : null;
 
+  const comments = animal ? commentsByAnimal[animal.animalId] ?? '' : '';
+
+  const setComments = (animalId: number, value: string) =>
+    setCommentsByAnimal((current) => ({ ...current, [animalId]: value }));
+
   const handleClose = () => {
-    setComments('');
     setError(null);
     onClose();
   };
@@ -62,6 +69,7 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
         chameleonAnimalId: selectedAnimal.chameleonAnimalId,
         additionalComments: comments.trim() || undefined,
       });
+      setComments(selectedAnimal.animalId, '');
       handleClose();
     } catch {
       setError('Could not submit your request. Please try again.');
@@ -86,9 +94,9 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
         <Dialog.Positioner>
           {animal && (
             <Dialog.Content
-              w={{ base: 'calc(100vw - 32px)', md: '762px' }}
-              maxW="762px"
-              h="825px"
+              w={{ base: 'calc(100vw - 32px)', md: '704px' }}
+              maxW="704px"
+              h="auto"
               maxH="calc(100vh - 32px)"
               p={{ base: '4', md: '8' }}
               m="0"
@@ -97,7 +105,7 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
               boxShadow="card"
               display="flex"
               flexDirection="column"
-              gap="4"
+              gap={{ base: '4', md: '8' }}
               overflow="hidden"
             >
               <Flex
@@ -107,23 +115,23 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                 direction="column"
                 gap="2"
               >
-                <Flex gap="4">
+                <Flex gap={{ base: '2', md: '4' }}>
                   <Image
-                    flex="1"
+                    flex={{ base: 'none', md: '1' }}
                     src={PLACEHOLDER_IMAGE}
                     alt={animal.name}
-                    h={{ base: '40', md: '72' }}
+                    w={{ base: '200px', md: 'auto' }}
+                    h={{ base: '200px', md: '286px' }}
                     minW="0"
                     borderRadius="2xl"
                     objectFit="cover"
                   />
-                  {/* On phones the photo and map share the row evenly. */}
                   <Flex
                     position="relative"
                     flex={{ base: '1', md: 'none' }}
+                    alignSelf="stretch"
                     minW="0"
-                    w={{ md: '72' }}
-                    h={{ base: '40', md: '72' }}
+                    boxSize={{ md: '286px' }}
                     direction="column"
                     justify="flex-end"
                     gap="2.5"
@@ -144,9 +152,8 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                     >
                       <Text
                         color="gray.0"
-                        fontSize="14px"
+                        textStyle="body-small"
                         fontWeight="semibold"
-                        lineHeight="20px"
                       >
                         {HOMEBASE_ADDRESSES[animal.location]}
                       </Text>
@@ -169,9 +176,9 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                       <Flex direction="column">
                         <Dialog.Title
                           color="neutrals.black"
-                          fontSize="30px"
+                          textStyle="h4"
                           fontWeight="bold"
-                          lineHeight="40px"
+                          mb="-2.5"
                         >
                           {animal.name}
                         </Dialog.Title>
@@ -189,13 +196,17 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                         </Icon>
                         {/* TODO: Figma shows "5 Month Foster" (foster length), which
                     the schema doesn't have. Showing the animal's age. */}
-                        <Text color="neutrals.black" textStyle="h7">
+                        <Text
+                          color="neutrals.black"
+                          textStyle="body"
+                          fontWeight="semibold"
+                        >
                           {formatAge(animal.ageYear, animal.ageMonth)}
                         </Text>
                       </Flex>
                     </Flex>
                     {animal.restrictions && animal.restrictions.length > 0 && (
-                      <Flex wrap="wrap" gap="2">
+                      <Flex wrap="wrap" gap="1 2">
                         {animal.restrictions.map((label) => (
                           <RestrictionTag key={label} label={label} />
                         ))}
@@ -204,8 +215,7 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                   </Flex>
                   <Text
                     color="neutrals.black"
-                    fontSize="16px"
-                    lineHeight="24px"
+                    textStyle="body"
                     whiteSpace="pre-wrap"
                   >
                     {animal.fosterBioMemo}
@@ -221,15 +231,14 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                   py="2"
                   placeholder="Additional Comments"
                   value={comments}
-                  onChange={(e) => setComments(e.target.value)}
+                  onChange={(e) => setComments(animal.animalId, e.target.value)}
                   disabled={submitting}
                   borderRadius="sm"
                   borderWidth="0"
                   outline="1px solid"
                   outlineColor="border.emphasized"
                   outlineOffset="-1px"
-                  fontSize="14px"
-                  lineHeight="20px"
+                  textStyle="body-small"
                   resize="vertical"
                   _placeholder={{ color: 'fg.muted' }}
                 />
@@ -251,9 +260,8 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                     outlineColor="neutral.muted"
                     outlineOffset="-1px"
                     color="neutral.fg"
-                    fontSize="16px"
+                    textStyle="body"
                     fontWeight="semibold"
-                    lineHeight="24px"
                     onClick={handleClose}
                   >
                     Back
@@ -265,9 +273,8 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                     bg="neutral.solid"
                     color="neutral.contrast"
                     borderRadius="12px"
-                    fontSize="16px"
+                    textStyle="body"
                     fontWeight="semibold"
-                    lineHeight="24px"
                     onClick={() => handleApply(animal)}
                     loading={submitting}
                     disabled={volunteerId === null}
