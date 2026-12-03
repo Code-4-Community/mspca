@@ -2165,12 +2165,31 @@ describe('VolunteersService', () => {
       fosterType: [FosterType.DOG],
       status: VolunteerStatus.INACTIVE,
     } as FosterVolunteer;
+    const catAndDogVolunteer = {
+      volunteerId: 4,
+      firstName: 'Nick',
+      lastName: 'Wilde',
+      fosterType: [FosterType.CAT, FosterType.DOG],
+      status: VolunteerStatus.ACTIVE,
+    } as FosterVolunteer;
+    const smallAnimalsVolunteer = {
+      volunteerId: 5,
+      firstName: 'Judy',
+      lastName: 'Hopps',
+      fosterType: [FosterType.SMALL_ANIMALS],
+      status: VolunteerStatus.ACTIVE,
+    } as FosterVolunteer;
 
     beforeEach(() => {
       mockRepo.find.mockImplementation(
         ({ where }: { where: Partial<Record<string, unknown>> }) =>
           Promise.resolve(
-            [...mockVolunteers, inactiveVolunteer].filter(
+            [
+              ...mockVolunteers,
+              catAndDogVolunteer,
+              smallAnimalsVolunteer,
+              inactiveVolunteer,
+            ].filter(
               (v) =>
                 v.status === where.status &&
                 (!where.fosterType ||
@@ -2190,7 +2209,18 @@ describe('VolunteersService', () => {
         FosterType.CAT,
       ]);
 
-      expect(result).toEqual(mockVolunteers);
+      expect(result).toEqual([...mockVolunteers, catAndDogVolunteer]);
+      expect(result.every((v) => v.status === VolunteerStatus.ACTIVE)).toBe(
+        true,
+      );
+      expect(
+        result.every((v) =>
+          v.fosterType.some(
+            (t) => t === FosterType.DOG || t === FosterType.CAT,
+          ),
+        ),
+      ).toBe(true);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
       expect(mockRepo.find).toHaveBeenCalledWith({
         where: {
           status: VolunteerStatus.ACTIVE,
@@ -2202,13 +2232,18 @@ describe('VolunteersService', () => {
     it('should return only volunteers with a matching foster type', async () => {
       const result = await service.findActiveByFosterTypes([FosterType.CAT]);
 
-      expect(result).toEqual([mockVolunteers[1]]);
+      expect(result).toEqual([mockVolunteers[1], catAndDogVolunteer]);
     });
 
     it('should return every active volunteer when no foster types are given', async () => {
       const result = await service.findActiveByFosterTypes([]);
 
-      expect(result).toEqual(mockVolunteers);
+      expect(result).toEqual([
+        ...mockVolunteers,
+        catAndDogVolunteer,
+        smallAnimalsVolunteer,
+      ]);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
       expect(mockRepo.find).toHaveBeenCalledWith({
         where: { status: VolunteerStatus.ACTIVE },
       });

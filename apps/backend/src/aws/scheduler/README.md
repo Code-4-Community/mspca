@@ -9,8 +9,10 @@ scheduled:  POST /notifications --> Scheduler (waits until sendAt) --> Lambda --
 
 - Recipients are looked up at send time, so volunteers who went inactive in between are left out.
 - The schedule deletes itself after it fires.
-- Code: [notifications/](../../../../notifications) · [index.mjs](./index.mjs)
-- `index.mjs` is deployed to Lambda on its own (see "Create from scratch"). It is not imported by the backend and not part of its bundle.
+- Code: [notifications/](../../notifications) · [index.mjs](./lambda/notif/index.mjs)
+- `index.mjs` and `failed.mjs` are deployed to Lambda on their own (see "Create from scratch"). They are not imported by the backend and not part of its bundle.
+- They are `.mjs` (plain JavaScript ES modules) so they run natively on the Node.js Lambda runtime, with no compile step or bundler needed.
+- For deployment, the plan is to zip and upload the `lambda/notif/` directory. Until then, "Create from scratch" zips each file separately.
 
 ## Resources (dev, `us-east-2`)
 
