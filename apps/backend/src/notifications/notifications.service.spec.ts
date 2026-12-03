@@ -7,6 +7,7 @@ import { EmailsService } from '../aws/ses/email.service';
 import { VolunteersService } from '../volunteers/volunteers.service';
 import { FosterVolunteer } from '../volunteers/volunteers.entity';
 import { FosterType } from '../volunteers/volunteers.types';
+import { CreateBulkNotificationDto } from './dtos/create-bulk-notification.dto';
 
 const SENDER = 'sender@mspca.org';
 
@@ -23,7 +24,11 @@ describe('NotificationsService', () => {
   let volunteersService: { findActiveByFosterTypes: jest.Mock };
   let scheduler: { send: jest.Mock };
 
-  const dto = { subject: 'Fosters needed', body: '<p>Please help.</p>' };
+  const dto = {
+    subject: 'Fosters needed',
+    body: '<p>Please help.</p>',
+    filters: [],
+  } as CreateBulkNotificationDto;
 
   const ENV_VARS = [
     'AWS_SES_SENDER_EMAIL',
@@ -83,13 +88,22 @@ describe('NotificationsService', () => {
 
   describe('sendNow', () => {
     it('bccs the recipients and puts the sender in the to slot', async () => {
+      volunteersService.findActiveByFosterTypes.mockResolvedValue(
+        volunteers(3),
+      );
+
       await service.sendNow(dto);
 
+      expect(emailsService.sendEmail).toHaveBeenCalledTimes(1);
       expect(emailsService.sendEmail).toHaveBeenCalledWith({
         toEmail: SENDER,
         subject: 'Fosters needed',
         bodyHtml: '<p>Please help.</p>',
-        bccEmails: ['volunteer0@example.com'],
+        bccEmails: [
+          'volunteer0@example.com',
+          'volunteer1@example.com',
+          'volunteer2@example.com',
+        ],
       });
     });
 

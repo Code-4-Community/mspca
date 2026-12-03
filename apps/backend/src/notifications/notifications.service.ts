@@ -66,7 +66,7 @@ export class NotificationsService {
         input: {
           subject: content.subject,
           body: content.body,
-          filters: content.filters ?? [],
+          filters: content.filters,
         },
         // Scheduler's default retries run up to 185 times over 24 hours. Three
         // attempts in ten minutes rides out a blip without hammering the dispatch
@@ -77,10 +77,7 @@ export class NotificationsService {
         },
       });
     } catch (err) {
-      this.logger.error(
-        'Failed to schedule bulk notification',
-        err instanceof Error ? err.stack : String(err),
-      );
+      this.logger.error('Failed to schedule bulk notification', err);
       throw new InternalServerErrorException(
         'Failed to schedule bulk notification',
       );
@@ -102,7 +99,7 @@ export class NotificationsService {
   async sendNow(content: CreateBulkNotificationDto): Promise<void> {
     // TODO: adjust once notification filters are confirmed with client - will likely be more complex
     const volunteers = await this.volunteersService.findActiveByFosterTypes(
-      content.filters ?? [],
+      content.filters,
     );
     // Volunteer emails are unique and validated on write, so they pass SendEmailDTO as-is
     const recipients = volunteers.map((v) => v.email);
@@ -130,7 +127,7 @@ export class NotificationsService {
         failed += batch.length;
         this.logger.error(
           `Bulk notification failed for ${batch.length} recipient(s)`,
-          err instanceof Error ? err.stack : String(err),
+          err,
         );
       }
     }

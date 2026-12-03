@@ -24,10 +24,9 @@ export class CreateBulkNotificationDto {
   @MaxLength(5000)
   body!: string;
 
-  @ValidateIf((_, value) => value !== undefined)
   @IsArray()
   @IsEnum(FosterType, { each: true })
-  filters?: FosterType[];
+  filters: FosterType[] = [];
 
   @ValidateIf((_, value) => value !== undefined)
   @Type(() => Date)
