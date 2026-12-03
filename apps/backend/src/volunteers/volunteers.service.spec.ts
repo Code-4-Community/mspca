@@ -2229,10 +2229,17 @@ describe('VolunteersService', () => {
       });
     });
 
-    it('should return only volunteers with a matching foster type', async () => {
-      const result = await service.findActiveByFosterTypes([FosterType.CAT]);
+    it('includes a volunteer with multiple foster types when searching for only one of them', async () => {
+      const result = await service.findActiveByFosterTypes([FosterType.DOG]);
 
-      expect(result).toEqual([mockVolunteers[1], catAndDogVolunteer]);
+      expect(result).toEqual([mockVolunteers[0], catAndDogVolunteer]);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
+      expect(mockRepo.find).toHaveBeenCalledWith({
+        where: {
+          status: VolunteerStatus.ACTIVE,
+          fosterType: ArrayOverlap([FosterType.DOG]),
+        },
+      });
     });
 
     it('should return every active volunteer when no foster types are given', async () => {
