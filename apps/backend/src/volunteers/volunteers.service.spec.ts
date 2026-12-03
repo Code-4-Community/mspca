@@ -2162,7 +2162,7 @@ describe('VolunteersService', () => {
       volunteerId: 3,
       firstName: 'Ann',
       lastName: 'Lee',
-      fosterType: [FosterType.DOG],
+      fosterType: [FosterType.DOG, FosterType.FARM_ANIMALS],
       status: VolunteerStatus.INACTIVE,
     } as FosterVolunteer;
     const catAndDogVolunteer = {
@@ -2253,6 +2253,25 @@ describe('VolunteersService', () => {
       expect(mockRepo.find).toHaveBeenCalledTimes(1);
       expect(mockRepo.find).toHaveBeenCalledWith({
         where: { status: VolunteerStatus.ACTIVE },
+      });
+    });
+
+    it('returns an empty array when no active volunteer matches the foster types', async () => {
+      const result = await service.findActiveByFosterTypes([
+        FosterType.FARM_ANIMALS,
+        FosterType.BABY_BOTTLE_ANIMALS,
+      ]);
+
+      expect(result).toEqual([]);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
+      expect(mockRepo.find).toHaveBeenCalledWith({
+        where: {
+          status: VolunteerStatus.ACTIVE,
+          fosterType: ArrayOverlap([
+            FosterType.FARM_ANIMALS,
+            FosterType.BABY_BOTTLE_ANIMALS,
+          ]),
+        },
       });
     });
   });
