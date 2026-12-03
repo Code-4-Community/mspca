@@ -1,15 +1,22 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
   Checkbox,
   Flex,
   Icon,
+  IconButton,
   Popover,
   Portal,
   Text,
 } from '@chakra-ui/react';
-import { ChevronDown, ListFilter, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ListFilter,
+  X,
+} from 'lucide-react';
 
 import {
   EMPTY_FILTERS,
@@ -113,9 +120,8 @@ const FilterSection: React.FC<FilterSectionProps> = ({
                 </Checkbox.Control>
                 <Checkbox.Label
                   color="neutrals.black"
-                  fontSize="14px"
+                  textStyle="body-small"
                   fontWeight="medium"
-                  lineHeight="20px"
                   whiteSpace="nowrap"
                 >
                   {option.displayLabel ?? option.label}
@@ -144,14 +150,44 @@ const PanelButton: React.FC<{
     color="neutral.fg"
     borderRadius="sm"
     overflow="hidden"
-    fontSize="14px"
+    textStyle="body-small"
     fontWeight="semibold"
-    lineHeight="20px"
     _hover={{ bg: 'neutral.muted' }}
     onClick={onClick}
   >
     {children}
   </Button>
+);
+
+const CHIP_SCROLL_STEP = 200;
+
+/**
+ * Round arrow button beside the filter chips that scrolls them left
+ * (`direction` -1) or right (1), used when the chips overflow their row.
+ */
+const ChipScrollButton: React.FC<{
+  direction: 1 | -1;
+  disabled: boolean;
+  onClick: () => void;
+}> = ({ direction, disabled, onClick }) => (
+  <IconButton
+    aria-label={
+      direction === 1 ? 'Scroll filters right' : 'Scroll filters left'
+    }
+    flex="none"
+    boxSize="8"
+    minW="8"
+    p="1"
+    borderRadius="full"
+    bg="gray.200"
+    color="neutrals.black"
+    disabled={disabled}
+    onClick={onClick}
+  >
+    <Icon asChild boxSize="6">
+      {direction === 1 ? <ChevronRight /> : <ChevronLeft />}
+    </Icon>
+  </IconButton>
 );
 
 /**
@@ -161,12 +197,15 @@ const PanelButton: React.FC<{
  * Restrictions and Location. Selections are held as a draft while the popover
  * is open and only filter the grid once Apply is pressed (`onChange` is called
  * with the new `AnimalFilterState`). Next to the button, "Clear Filters" resets
- * everything, and each selected restriction or location is shown as a chip
- * that removes itself when clicked. Animal type selections filter the grid
- * but don't get a chip.
+ * everything, and each selected animal type, restriction and location is shown
+ * as a chip that removes itself when clicked. When the chips don't fit, arrow
+ * buttons on either side scroll them.
  */
 const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
   const [open, setOpen] = useState(false);
+  const chipStripRef = useRef<HTMLDivElement>(null);
+  const chipRowRef = useRef<HTMLDivElement>(null);
+  const [canScroll, setCanScroll] = useState({ left: false, right: false });
   // Edits are held in a draft until Apply is pressed.
   const [draft, setDraft] = useState<AnimalFilterState>(value);
 
@@ -197,19 +236,43 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
     else onChange(next);
   };
 
-  // Animal type selections filter the grid but don't get a chip.
-  const chips = (Object.keys(shown) as CategoryKey[])
-    .filter((key) => key !== 'types')
-    .flatMap((key) =>
-      shown[key].map((label) => ({
-        key,
-        label,
-        color:
-          key === 'restrictions'
-            ? RESTRICTIONS[label as Restriction].color
-            : 'neutrals.black',
-      })),
-    );
+  const chips = (Object.keys(shown) as CategoryKey[]).flatMap((key) =>
+    shown[key].map((label) => ({
+      key,
+      label,
+      color:
+        key === 'restrictions'
+          ? RESTRICTIONS[label as Restriction].color
+          : 'neutrals.black',
+    })),
+  );
+
+  const updateCanScroll = useCallback(() => {
+    const strip = chipStripRef.current;
+    if (!strip) return;
+    setCanScroll({
+      left: strip.scrollLeft > 0,
+      right: strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1,
+    });
+  }, []);
+
+  useEffect(() => {
+    const strip = chipStripRef.current;
+    const row = chipRowRef.current;
+    if (!strip || !row) return;
+    const observer = new ResizeObserver(updateCanScroll);
+    observer.observe(strip);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [updateCanScroll]);
+
+  const scrollChips = (direction: 1 | -1) =>
+    chipStripRef.current?.scrollBy({
+      left: direction * CHIP_SCROLL_STEP,
+      behavior: 'smooth',
+    });
+
+  const overflowing = canScroll.left || canScroll.right;
 
   return (
     <Flex align="center" gap="3">
@@ -222,7 +285,7 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
           <Popover.Trigger asChild>
             <Button
               aria-label="Filters"
-              w="14"
+              w="60px"
               h="11"
               px="5"
               gap="3"
@@ -260,9 +323,8 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
                     <Text
                       flex="1"
                       color="text.fg"
-                      fontSize="18px"
+                      textStyle="h7"
                       fontWeight="bold"
-                      lineHeight="28px"
                     >
                       Filters
                     </Text>
@@ -342,9 +404,8 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
           outlineColor="neutral.muted"
           outlineOffset="-1px"
           color="neutral.fg"
-          fontSize="16px"
+          textStyle="body"
           fontWeight="semibold"
-          lineHeight="24px"
           onClick={() => {
             setDraft(EMPTY_FILTERS);
             onChange(EMPTY_FILTERS);
@@ -354,32 +415,54 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
         </Button>
       </Flex>
       <Flex align="center" gap="2" flex="1" minW="0">
-        <Flex align="center" gap="3" flex="1" minW="0" overflowX="hidden">
-          {chips.map((chip) => (
-            <Button
-              key={`${chip.key}-${chip.label}`}
-              flex="none"
-              whiteSpace="nowrap"
-              h="auto"
-              px="4"
-              py="2.5"
-              gap="2.5"
-              bg={chip.color}
-              color="white"
-              borderRadius="12px"
-              fontSize="16px"
-              fontWeight="semibold"
-              lineHeight="24px"
-              onClick={() => removeChip(chip.key, chip.label)}
-              aria-label={`Remove ${chip.label} filter`}
-            >
-              <Icon asChild boxSize="3" color="neutral.contrast">
-                <X strokeWidth={2} aria-hidden />
-              </Icon>
-              {chip.label}
-            </Button>
-          ))}
-        </Flex>
+        {overflowing && (
+          <ChipScrollButton
+            direction={-1}
+            disabled={!canScroll.left}
+            onClick={() => scrollChips(-1)}
+          />
+        )}
+        <Box
+          ref={chipStripRef}
+          flex="1"
+          minW="0"
+          overflowX="auto"
+          css={{ scrollbarWidth: 'none' }}
+          onScroll={updateCanScroll}
+        >
+          <Flex ref={chipRowRef} align="center" gap="2" w="max-content">
+            {chips.map((chip) => (
+              <Button
+                key={`${chip.key}-${chip.label}`}
+                flex="none"
+                whiteSpace="nowrap"
+                h="auto"
+                px="4"
+                py="2.5"
+                gap="2.5"
+                bg={chip.color}
+                color="white"
+                borderRadius="12px"
+                textStyle="body"
+                fontWeight="semibold"
+                onClick={() => removeChip(chip.key, chip.label)}
+                aria-label={`Remove ${chip.label} filter`}
+              >
+                <Icon asChild boxSize="3" color="neutral.contrast">
+                  <X strokeWidth={2} aria-hidden />
+                </Icon>
+                {chip.label}
+              </Button>
+            ))}
+          </Flex>
+        </Box>
+        {overflowing && (
+          <ChipScrollButton
+            direction={1}
+            disabled={!canScroll.right}
+            onClick={() => scrollChips(1)}
+          />
+        )}
       </Flex>
     </Flex>
   );
