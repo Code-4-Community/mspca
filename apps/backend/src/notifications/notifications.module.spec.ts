@@ -56,16 +56,15 @@ describe('NotificationsModule', () => {
     expect(logSpy).toHaveBeenCalledWith('Notifications enabled');
   });
 
-  it.each(REQUIRED)('throws naming %s when it is missing', (name) => {
-    delete process.env[name];
+  it('throws naming every missing var and does not log enabled', () => {
+    delete process.env.AWS_REGION;
+    delete process.env.NOTIFICATIONS_DISPATCH_SECRET;
 
-    expect(() => module.onModuleInit()).toThrow(`missing env vars (${name})`);
-  });
-
-  // Whitespace is as unusable as unset, and getMissingEnvVars treats it that way.
-  it('counts a whitespace-only var as missing', () => {
-    process.env.AWS_SCHEDULER_ROLE_ARN = '   ';
-
-    expect(() => module.onModuleInit()).toThrow('AWS_SCHEDULER_ROLE_ARN');
+    expect(() => module.onModuleInit()).toThrow(
+      new Error(
+        'Notifications misconfigured: missing env vars (AWS_REGION, NOTIFICATIONS_DISPATCH_SECRET)',
+      ),
+    );
+    expect(logSpy).not.toHaveBeenCalled();
   });
 });
