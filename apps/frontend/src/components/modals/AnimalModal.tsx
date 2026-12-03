@@ -178,6 +178,7 @@ const AnimalModal: React.FC<AnimalModalProps> = ({ animal, onClose }) => {
                           color="neutrals.black"
                           textStyle="h4"
                           fontWeight="bold"
+                          lineHeight="46px"
                           mb="-2.5"
                         >
                           {animal.name}
