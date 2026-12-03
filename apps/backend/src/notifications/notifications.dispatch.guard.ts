@@ -29,10 +29,10 @@ export class NotificationsDispatchGuard implements CanActivate {
    */
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
-    const provided = request.headers[DISPATCH_SECRET_HEADER];
+    const provided = request.get(DISPATCH_SECRET_HEADER);
 
     // Messages show up in the Lambda's "Dispatch failed" log. Never echo the value.
-    if (typeof provided !== 'string') {
+    if (provided === undefined) {
       this.logger.warn('Rejected a dispatch request with no secret header');
       throw new UnauthorizedException(
         `Missing ${DISPATCH_SECRET_HEADER} header`,

@@ -6,9 +6,11 @@ import {
 
 const SECRET = 'a-very-secret-value';
 
-const contextWith = (headers: Record<string, unknown>) =>
+const contextWith = (headers: Record<string, string>) =>
   ({
-    switchToHttp: () => ({ getRequest: () => ({ headers }) }),
+    switchToHttp: () => ({
+      getRequest: () => ({ get: (name: string) => headers[name] }),
+    }),
   } as unknown as ExecutionContext);
 
 describe('NotificationsDispatchGuard', () => {
@@ -47,11 +49,8 @@ describe('NotificationsDispatchGuard', () => {
     );
   });
 
-  it.each([
-    ['no header at all', {}],
-    ['a non-string header', { [DISPATCH_SECRET_HEADER]: ['a', 'b'] }],
-  ])('rejects %s as a missing header', (_label, headers) => {
-    expect(() => guard.canActivate(contextWith(headers))).toThrow(
+  it('rejects a request with no secret header', () => {
+    expect(() => guard.canActivate(contextWith({}))).toThrow(
       new UnauthorizedException(`Missing ${DISPATCH_SECRET_HEADER} header`),
     );
   });
