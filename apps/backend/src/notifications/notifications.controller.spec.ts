@@ -38,6 +38,7 @@ describe('NotificationsController', () => {
         controller.createBulkNotification(body),
       ).resolves.toBeUndefined();
 
+      expect(service.createBulkNotification).toHaveBeenCalledTimes(1);
       expect(service.createBulkNotification).toHaveBeenCalledWith(body);
     });
 
@@ -51,15 +52,22 @@ describe('NotificationsController', () => {
   });
 
   describe('dispatchNotification', () => {
-    // The wait already happened in Scheduler, so dispatch sends rather than
-    // going back through createBulkNotification and rescheduling.
-    it('sends immediately without creating another schedule', async () => {
+    it('passes the body to the service and returns nothing', async () => {
       await expect(
         controller.dispatchNotification(body),
       ).resolves.toBeUndefined();
 
+      expect(service.sendNow).toHaveBeenCalledTimes(1);
       expect(service.sendNow).toHaveBeenCalledWith(body);
       expect(service.createBulkNotification).not.toHaveBeenCalled();
+    });
+
+    it('propagates service failures', async () => {
+      service.sendNow.mockRejectedValue(new Error('boom'));
+
+      await expect(controller.dispatchNotification(body)).rejects.toThrow(
+        'boom',
+      );
     });
   });
 });
