@@ -9,6 +9,12 @@ import { VolunteersService } from '../volunteers/volunteers.service';
 import { CreateBulkNotificationDto } from './dtos/create-bulk-notification.dto';
 import { SchedulerService } from '../aws/scheduler/scheduler.service';
 
+/**
+ * Most Bcc recipients per email. SES allows 50 recipients across To, Cc and Bcc,
+ * and the sender's own address takes the To slot so volunteers stay hidden.
+ */
+export const MAX_BCC_PER_BATCH = 49;
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -85,10 +91,10 @@ export class NotificationsService {
    * Emails every active Volunteer whose foster type is one of `content.filters`,
    * or every active Volunteer when no filters are given.
    *
-   * Recipients are Bcc'd in batches of 49 so they can't see each other, with the
-   * SES sender address in the To slot. A batch that fails to send is logged and
-   * the remaining batches are still attempted, so one bad address can't stop the
-   * rest of the send.
+   * Recipients are Bcc'd in batches of MAX_BCC_PER_BATCH so they can't see each
+   * other, with the SES sender address in the To slot. A batch that fails to
+   * send is logged and the remaining batches are still attempted, so one bad
+   * address can't stop the rest of the send.
    *
    * @param content - The subject, HTML body, and foster type filters.
    * @throws {InternalServerErrorException} If every batch fails to send.
@@ -109,10 +115,8 @@ export class NotificationsService {
     }
 
     let failed = 0;
-    // SES caps a message at 50 recipients across To, Cc and Bcc combined. To is the
-    // sender's own address (keeps volunteers hidden in Bcc), so 49 Bcc per batch.
-    for (let i = 0; i < recipients.length; i += 49) {
-      const batch = recipients.slice(i, i + 49);
+    for (let i = 0; i < recipients.length; i += MAX_BCC_PER_BATCH) {
+      const batch = recipients.slice(i, i + MAX_BCC_PER_BATCH);
 
       try {
         await this.emailsService.sendEmail({
