@@ -51,40 +51,25 @@ export class NotificationsController {
   /**
    * Sends a notification whose scheduled time has arrived.
    *
-   * Called only by the scheduled-notification Lambda. The Lambda has no Cognito
-   * token, so the route skips Cognito (@Public) and NotificationsDispatchGuard
-   * checks its shared secret instead.
+   * Called only by the dispatch Lambda, so it is hidden from Swagger. The Lambda
+   * has no Cognito token, so the route skips Cognito (`@Public`) and
+   * NotificationsDispatchGuard checks its shared secret instead. Recipients are
+   * looked up at send time, not when the notification was scheduled, so
+   * Volunteers who went inactive in between are left out. A retry after a
+   * partial send repeats the batches that already went out, so each recipient
+   * gets the email at least once.
    *
-   * recipients are resolved at call time & not at schedule time, so Volunteers who went inactive in the meantime can be left out
-   *
-   * Retry after a partial send repeats earlier batches, sends at least once
+   * @param body - The subject, HTML body, and foster type filters.
+   * @returns A promise that resolves when the send is complete.
+   * @throws {BadRequestException} If the request body fails validation.
+   * @throws {UnauthorizedException} If the dispatch secret header is missing or invalid.
+   * @throws {InternalServerErrorException} If every batch fails to send.
    */
   @Post('send-scheduled')
   @Public()
   @UseGuards(NotificationsDispatchGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  // Hidden from Swagger: only the dispatch Lambda calls this. The decorators below
-  // document its responses in code.
   @ApiExcludeEndpoint()
-  @ApiOperation({
-    summary: 'Send a scheduled notification (called by the dispatch Lambda)',
-  })
-  @ApiResponse({
-    status: HttpStatus.NO_CONTENT,
-    description: 'The notification was sent to at least one recipient',
-  })
-  @ApiResponse({
-    status: HttpStatus.BAD_REQUEST,
-    description: 'The request body failed validation',
-  })
-  @ApiResponse({
-    status: HttpStatus.UNAUTHORIZED,
-    description: 'The dispatch secret header is missing or invalid',
-  })
-  @ApiResponse({
-    status: HttpStatus.INTERNAL_SERVER_ERROR,
-    description: 'Every batch failed to send',
-  })
   async dispatchNotification(
     @Body() body: CreateBulkNotificationDto,
   ): Promise<void> {

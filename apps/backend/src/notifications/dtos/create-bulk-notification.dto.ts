@@ -11,9 +11,6 @@ import {
 import { IsNonEmptyString } from '../../utils/decorators/is-non-empty-string.decorator';
 import { FosterType } from '../../volunteers/volunteers.types';
 
-/**
- * input shape for POST /notifications.
- */
 export class CreateBulkNotificationDto {
   @IsNonEmptyString()
   @MaxLength(255)
@@ -27,7 +24,6 @@ export class CreateBulkNotificationDto {
   @MaxLength(5000)
   body!: string;
 
-  // Omitted/empty = every active Volunteer regardless of foster type.
   @ValidateIf((_, value) => value !== undefined)
   @IsArray()
   @IsEnum(FosterType, { each: true })
