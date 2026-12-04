@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Button, Stack, Text } from '@chakra-ui/react';
+import { Stack, Text } from '@chakra-ui/react';
 import { resendSignUpCode } from 'aws-amplify/auth';
 
 import AuthLayout from '../components/auth/AuthLayout';
@@ -10,6 +10,7 @@ import {
   AuthHeader,
   PrimaryButton,
   SecondaryButton,
+  TextButton,
 } from '../components/auth/AuthElements';
 import {
   getConfirmCodeErrorMessage,
@@ -112,20 +113,9 @@ const ConfirmEmail: React.FC = () => {
                 invalid={error !== null}
               />
             </Stack>
-            <Button
-              type="button"
-              variant="plain"
-              h="auto"
-              p="0"
-              textStyle="xs"
-              fontWeight="medium"
-              color="neutrals.black"
-              _hover={{ textDecoration: 'underline' }}
-              onClick={handleResend}
-              loading={resending}
-            >
+            <TextButton onClick={handleResend} loading={resending}>
               Resend code
-            </Button>
+            </TextButton>
             {notice && (
               <Text textStyle="xs" color="neutrals.black85" role="status">
                 {notice}

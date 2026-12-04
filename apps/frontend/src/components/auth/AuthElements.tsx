@@ -114,3 +114,18 @@ export const AuthLink: React.FC<{ to: string; children: React.ReactNode }> = ({
     <RouterLink to={to}>{children}</RouterLink>
   </Link>
 );
+
+/** Small dark text button, e.g. "Resend code". */
+export const TextButton: React.FC<ButtonProps> = (props) => (
+  <Button
+    type="button"
+    variant="plain"
+    h="auto"
+    p="0"
+    textStyle="xs"
+    fontWeight="medium"
+    color="neutrals.black"
+    _hover={{ textDecoration: 'underline' }}
+    {...props}
+  />
+);
