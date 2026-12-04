@@ -2,6 +2,7 @@ import {
   Button,
   type ButtonProps,
   Heading,
+  IconButton,
   Input,
   InputGroup,
   type InputProps,
@@ -10,6 +11,8 @@ import {
   Text,
 } from '@chakra-ui/react';
 import { Link as RouterLink } from 'react-router-dom';
+import { useState } from 'react';
+import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 
 /** The title and subtitle at the top of every auth card. */
 export const AuthHeader: React.FC<{ title: string; description: string }> = ({
@@ -41,7 +44,7 @@ export const AuthInput: React.FC<AuthInputProps> = ({
     startElement={icon}
     startElementProps={{ color: 'gray.800', opacity: 0.7 }}
     endElement={endElement}
-    endElementProps={{ color: 'gray.800' }}
+    endElementProps={{ color: 'gray.800', pointerEvents: 'auto' }}
   >
     <Input
       h="36px"
@@ -129,3 +132,33 @@ export const TextButton: React.FC<ButtonProps> = (props) => (
     {...props}
   />
 );
+
+/** A password field with the lock icon and a show/hide toggle, as in the hi-fi. */
+export const PasswordInput: React.FC<InputProps> = (props) => {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <AuthInput
+      icon={<LockKeyhole size={16} strokeWidth={1.5} aria-hidden />}
+      endElement={
+        <IconButton
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          variant="plain"
+          minW="0"
+          h="auto"
+          p="0"
+          color="gray.800"
+          onClick={() => setVisible((current) => !current)}
+        >
+          {visible ? (
+            <EyeOff size={16} strokeWidth={1.5} aria-hidden />
+          ) : (
+            <Eye size={16} strokeWidth={1.5} aria-hidden />
+          )}
+        </IconButton>
+      }
+      type={visible ? 'text' : 'password'}
+      {...props}
+    />
+  );
+};

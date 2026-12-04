@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Field, Stack, Text } from '@chakra-ui/react';
 import { Mail } from 'lucide-react';
-import { resetPassword } from 'aws-amplify/auth';
+import { confirmResetPassword, resetPassword } from 'aws-amplify/auth';
 
 import AuthLayout from '../components/auth/AuthLayout';
 import CodeInput, { CODE_LENGTH } from '../components/auth/CodeInput';
@@ -10,12 +10,18 @@ import {
   AuthErrorText,
   AuthHeader,
   AuthInput,
+  PasswordInput,
   PrimaryButton,
   SecondaryButton,
   TextButton,
 } from '../components/auth/AuthElements';
-import { getResetPasswordErrorMessage } from '../auth/resetPasswordErrors';
 import { ROUTES } from '../routes';
+import {
+  getConfirmResetPasswordError,
+  getResetPasswordErrorMessage,
+} from '../auth/resetPasswordErrors';
+import PasswordChecklist from '../components/auth/PasswordChecklist';
+import { getPasswordRequirements } from '../auth/passwordRequirements';
 
 /** The three screens of the reset flow, in order. */
 type Step = 'email' | 'code' | 'password';
@@ -39,6 +45,8 @@ const ResetPassword: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   const goToSignIn = () => navigate(ROUTES.SIGN_IN);
 
@@ -89,6 +97,37 @@ const ResetPassword: React.FC = () => {
   const handleCodeContinue = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     goToStep('password');
+  };
+
+  const handleSetPassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      // Checks the code and sets the password in one call.
+      await confirmResetPassword({
+        username: email,
+        confirmationCode: code,
+        newPassword,
+      });
+      navigate(ROUTES.SIGN_IN, {
+        replace: true,
+        state: {
+          email,
+          notice: 'Your password has been reset. Please sign in.',
+        },
+      });
+    } catch (err) {
+      const { message, backToCode } = getConfirmResetPasswordError(err);
+      if (backToCode) {
+        setCode('');
+        goToStep('code');
+      }
+      // Set after goToStep, which clears the error.
+      setError(message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (step === 'email') {
@@ -178,16 +217,63 @@ const ResetPassword: React.FC = () => {
     );
   }
 
-  // TODO (Step 8): new password, requirements checklist, confirmResetPassword.
+  const requirements = getPasswordRequirements(newPassword, confirmPassword);
+  const allMet = requirements.every(({ met }) => met);
+
   return (
     <AuthLayout>
-      <Stack gap="12">
-        <AuthHeader
-          title="Password Reset"
-          description="Create a new password based on the requirements listed below"
-        />
-        <Text>New password step (placeholder). Code entered: {code}</Text>
-      </Stack>
+      <form onSubmit={handleSetPassword} noValidate>
+        <Stack gap="12">
+          <AuthHeader
+            title="Password Reset"
+            description="Create a new password based on the requirements listed below"
+          />
+          <Stack gap="4">
+            <Stack gap="2">
+              {error && <AuthErrorText>{error}</AuthErrorText>}
+              <Stack gap="4">
+                <Field.Root invalid={error !== null}>
+                  <PasswordInput
+                    placeholder="New password"
+                    aria-label="New password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(event) => {
+                      setNewPassword(event.target.value);
+                      setError(null);
+                    }}
+                  />
+                </Field.Root>
+                <Field.Root invalid={error !== null}>
+                  <PasswordInput
+                    placeholder="Confirm new password"
+                    aria-label="Confirm new password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      setError(null);
+                    }}
+                  />
+                </Field.Root>
+              </Stack>
+            </Stack>
+            <PasswordChecklist requirements={requirements} />
+          </Stack>
+          <Stack gap="4">
+            <PrimaryButton
+              type="submit"
+              disabled={!allMet}
+              loading={submitting}
+            >
+              Reset password
+            </PrimaryButton>
+            <SecondaryButton type="button" onClick={goToSignIn}>
+              Back to sign in
+            </SecondaryButton>
+          </Stack>
+        </Stack>
+      </form>
     </AuthLayout>
   );
 };
