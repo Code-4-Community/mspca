@@ -68,6 +68,17 @@ export class ApiClient {
     return this.post('/api/matches', body) as Promise<Match>;
   }
 
+  /**
+   * Confirms a volunteer's email with the code Cognito emailed them. Public,
+   * so it works before the volunteer can sign in.
+   */
+  public async confirmVolunteer(body: {
+    email: string;
+    code: string;
+  }): Promise<void> {
+    await this.post('/api/volunteers/confirm', body);
+  }
+
   public async getHello(): Promise<string> {
     return this.get('/api') as Promise<string>;
   }

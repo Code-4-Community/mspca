@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Checkbox, Field, Flex, Stack } from '@chakra-ui/react';
+import { Checkbox, Field, Flex, Stack, Text } from '@chakra-ui/react';
 import { LockKeyhole, Mail } from 'lucide-react';
 import { useAuthenticator } from '@aws-amplify/ui-react';
 import { signIn, signOut } from 'aws-amplify/auth';
@@ -32,12 +32,16 @@ const SignIn: React.FC = () => {
   const navigate = useNavigate();
   const { authStatus } = useAuthenticator((context) => [context.authStatus]);
   const { currentUser, loading, accountInactive } = useCurrentUser();
-
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const locationState = location.state as {
+    from?: string;
+    email?: string;
+    notice?: string;
+  } | null;
 
+  const [email, setEmail] = useState(locationState?.email ?? '');
   // An inactive user got past Cognito but not /api/auth/me, so sign them out.
   // While they're still signed in, the message comes straight from
   // accountInactive (see shownError below). Signing out resets that flag, so
@@ -139,7 +143,20 @@ const SignIn: React.FC = () => {
             <Stack gap="12">
               <Stack gap="4">
                 <Stack gap="2">
-                  {shownError && <AuthErrorText>{shownError}</AuthErrorText>}
+                  {shownError ? (
+                    <AuthErrorText>{shownError}</AuthErrorText>
+                  ) : (
+                    locationState?.notice && (
+                      <Text
+                        role="status"
+                        textStyle="xs"
+                        fontWeight="medium"
+                        color="fg.success"
+                      >
+                        {locationState.notice}
+                      </Text>
+                    )
+                  )}
                   <Stack gap="4">
                     <Field.Root invalid={shownError !== null}>
                       <AuthInput
