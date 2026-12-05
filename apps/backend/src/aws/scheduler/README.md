@@ -72,7 +72,11 @@ aws lambda get-function-configuration --function-name mspca-notif-dispatch --que
 
 For a new environment, step 5 of "Create from scratch" prints all 3.
 
-The dispatch URL is **not** a backend env var. The backend never reads it. It's the Lambda's `NOTIFICATIONS_DISPATCH_URL`, set in the Lambda's config (step 2 below). It can't be `localhost`, because the Lambda runs in AWS and `localhost` there is the Lambda itself.
+The dispatch URL isn't in the backend `.env`. Only the Lambda handler ([`lambda/notif/index.mjs`](lambda/notif/index.mjs)) reads it, from the Lambda's config (step 2 below). The Lambda runs in AWS, so `localhost` won't work:
+
+```text
+Scheduler ──► Lambda (AWS) ──POST──► NOTIFICATIONS_DISPATCH_URL ──► backend
+```
 
 | Environment | `NOTIFICATIONS_DISPATCH_URL` on the Lambda                                   |
 | ----------- | ---------------------------------------------------------------------------- |
