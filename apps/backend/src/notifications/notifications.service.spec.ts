@@ -183,12 +183,19 @@ describe('NotificationsService', () => {
       expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
     });
 
-    it('sends nothing when no volunteers match', async () => {
+    it('sends nothing and logs a warning when no volunteers match', async () => {
+      const warnSpy = jest
+        .spyOn(service['logger'], 'warn')
+        .mockImplementation(() => undefined);
       volunteersService.findActiveByFosterTypes.mockResolvedValue([]);
 
       await service.sendNow(dto);
 
       expect(emailsService.sendEmail).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith(
+        'No active Volunteers matched the notification filters. Nothing sent.',
+      );
     });
   });
 
