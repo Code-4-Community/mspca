@@ -155,17 +155,33 @@ describe('NotificationsService', () => {
       expect(sentBatches().flat()).toEqual(volunteers(60).map((v) => v.email));
     });
 
-    it('sends the later batches when an earlier one fails', async () => {
+    it('sends the later batches when an earlier one fails and logs the failures', async () => {
+      const errorSpy = jest
+        .spyOn(service['logger'], 'error')
+        .mockImplementation(() => undefined);
+      const warnSpy = jest
+        .spyOn(service['logger'], 'warn')
+        .mockImplementation(() => undefined);
+      const sesError = new Error('SES rejected the send');
       volunteersService.findActiveByFosterTypes.mockResolvedValue(
         volunteers(98),
       );
       emailsService.sendEmail
-        .mockRejectedValueOnce(new Error('SES rejected the send'))
+        .mockRejectedValueOnce(sesError)
         .mockResolvedValueOnce(undefined);
 
       await expect(service.sendNow(dto)).resolves.toBeUndefined();
 
       expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Bulk notification failed for 49 recipient(s)',
+        sesError,
+      );
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Bulk notification partially sent: 49 of 98 recipient(s) not emailed',
+      );
     });
 
     it('fails when every batch fails to send', async () => {
@@ -177,7 +193,9 @@ describe('NotificationsService', () => {
       );
 
       await expect(service.sendNow(dto)).rejects.toThrow(
-        InternalServerErrorException,
+        new InternalServerErrorException(
+          'Bulk notification failed: none of 98 recipient(s) were emailed',
+        ),
       );
 
       expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
@@ -202,19 +220,21 @@ describe('NotificationsService', () => {
   describe('createBulkNotification', () => {
     const sendAt = new Date('2030-01-01T09:30:00.000Z');
 
-    /** The CreateScheduleCommand input from the single scheduler call. */
-    const scheduleInput = () => scheduler.send.mock.calls[0][0].input;
-
     it('sends immediately and creates no schedule when sendAt is absent', async () => {
+      const sendNowSpy = jest
+        .spyOn(service, 'sendNow')
+        .mockResolvedValue(undefined);
+
       await expect(
         service.createBulkNotification(dto),
       ).resolves.toBeUndefined();
 
-      expect(emailsService.sendEmail).toHaveBeenCalled();
+      expect(sendNowSpy).toHaveBeenCalledTimes(1);
+      expect(sendNowSpy).toHaveBeenCalledWith(dto);
       expect(scheduler.send).not.toHaveBeenCalled();
     });
 
-    it('creates a schedule and emails nobody when sendAt is given', async () => {
+    it('creates a schedule and emails nobody when sendAt is given (assumed to be in the future by the dto validators)', async () => {
       await expect(
         service.createBulkNotification({ ...dto, sendAt }),
       ).resolves.toBeUndefined();
@@ -224,42 +244,37 @@ describe('NotificationsService', () => {
       expect(volunteersService.findActiveByFosterTypes).not.toHaveBeenCalled();
     });
 
-    // at() rejects the trailing Z and milliseconds that toISOString() emits.
-    it('formats sendAt as an at() expression in UTC', async () => {
-      await service.createBulkNotification({ ...dto, sendAt });
+    it('schedules the notification with the right parameters', async () => {
+      const scheduleOnceSpy = jest.spyOn(
+        service['schedulerService'],
+        'scheduleOnce',
+      );
 
-      expect(scheduleInput()).toMatchObject({
-        ScheduleExpression: 'at(2030-01-01T09:30:00)',
-        ScheduleExpressionTimezone: 'UTC',
-        FlexibleTimeWindow: { Mode: 'OFF' },
-        ActionAfterCompletion: 'DELETE',
-      });
-    });
-
-    // Scheduler's default is up to 185 retries over 24 hours, which would keep
-    // re-posting to the dispatch route all day when the config is simply wrong.
-    it('bounds the retries instead of taking the 24 hour default', async () => {
-      await service.createBulkNotification({ ...dto, sendAt });
-
-      expect(scheduleInput().Target.RetryPolicy).toEqual({
-        MaximumRetryAttempts: 2,
-        MaximumEventAgeInSeconds: 600,
-      });
-    });
-
-    // Resolving recipients at send time is what keeps inactive Volunteers out of
-    // a notification scheduled while they were still active.
-    it('stores the filters in the payload, never the resolved recipients', async () => {
       await service.createBulkNotification({
         ...dto,
         sendAt,
         filters: [FosterType.DOG],
       });
 
-      expect(JSON.parse(scheduleInput().Target.Input)).toEqual({
-        subject: 'Fosters needed',
-        body: '<p>Please help.</p>',
-        filters: [FosterType.DOG],
+      expect(scheduleOnceSpy).toHaveBeenCalledTimes(1);
+      expect(scheduleOnceSpy).toHaveBeenCalledWith({
+        // The backend's IAM policy only allows creating schedules named notification-*
+        name: expect.stringMatching(/^notification-/),
+        at: sendAt,
+        targetArn: 'arn:aws:lambda:::fn',
+        roleArn: 'arn:aws:iam:::role/scheduler',
+        // Only the filters are stored, never the resolved recipients, so Volunteers
+        // who go inactive before sendAt are left out when the dispatch runs
+        input: {
+          subject: 'Fosters needed',
+          body: '<p>Please help.</p>',
+          filters: [FosterType.DOG],
+        },
+        // Scheduler's default is up to 185 retries over 24 hours
+        retryPolicy: {
+          MaximumRetryAttempts: 2,
+          MaximumEventAgeInSeconds: 600,
+        },
       });
     });
 
@@ -268,7 +283,11 @@ describe('NotificationsService', () => {
 
       await expect(
         service.createBulkNotification({ ...dto, sendAt }),
-      ).rejects.toThrow('Failed to schedule bulk notification');
+      ).rejects.toThrow(
+        new InternalServerErrorException(
+          'Failed to schedule bulk notification',
+        ),
+      );
     });
   });
 });
