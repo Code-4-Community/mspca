@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { SchedulerService } from './scheduler.service';
+import { ScheduleOnceInput, SchedulerService } from './scheduler.service';
 import { AMAZON_SCHEDULER_CLIENT } from './awsSchedulerClient.factory';
+import { FosterType } from '../../volunteers/volunteers.types';
 
 describe('SchedulerService', () => {
   let service: SchedulerService;
@@ -11,9 +12,13 @@ describe('SchedulerService', () => {
     at: new Date('2030-01-01T09:30:00.000Z'),
     targetArn: 'arn:aws:lambda:::fn',
     roleArn: 'arn:aws:iam:::role/scheduler',
-    input: { hello: 'world' },
+    input: {
+      subject: 'Fosters needed',
+      body: '<p>Please help.</p>',
+      filters: [FosterType.DOG],
+    },
     retryPolicy: { MaximumRetryAttempts: 1, MaximumEventAgeInSeconds: 60 },
-  };
+  } as ScheduleOnceInput;
 
   beforeEach(async () => {
     scheduler = { send: jest.fn().mockResolvedValue({}) };
@@ -42,7 +47,11 @@ describe('SchedulerService', () => {
         Arn: 'arn:aws:lambda:::fn',
         RoleArn: 'arn:aws:iam:::role/scheduler',
         RetryPolicy: { MaximumRetryAttempts: 1, MaximumEventAgeInSeconds: 60 },
-        Input: '{"hello":"world"}',
+        Input: JSON.stringify({
+          subject: 'Fosters needed',
+          body: '<p>Please help.</p>',
+          filters: [FosterType.DOG],
+        }),
       },
     });
   });

@@ -7,6 +7,7 @@ import {
   SchedulerClient,
 } from '@aws-sdk/client-scheduler';
 import { AMAZON_SCHEDULER_CLIENT } from './awsSchedulerClient.factory';
+import { CreateBulkNotificationDto } from '../../notifications/dtos/create-bulk-notification.dto';
 
 export interface ScheduleOnceInput {
   /** Schedule name, unique per account. IAM policies may match on its prefix. */
@@ -18,7 +19,7 @@ export interface ScheduleOnceInput {
   /** ARN of the role Scheduler assumes to invoke the target. */
   roleArn: string;
   /** Passed to the target as its event, serialized to JSON. */
-  input: unknown;
+  input: Pick<CreateBulkNotificationDto, 'subject' | 'body' | 'filters'>;
   retryPolicy: RetryPolicy;
 }
 

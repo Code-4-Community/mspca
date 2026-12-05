@@ -278,8 +278,12 @@ describe('NotificationsService', () => {
       });
     });
 
-    it('fails when the scheduler rejects the schedule', async () => {
-      scheduler.send.mockRejectedValueOnce(new Error('AccessDenied'));
+    it('logs and throws when the scheduler rejects the schedule', async () => {
+      const errorSpy = jest
+        .spyOn(service['logger'], 'error')
+        .mockImplementation(() => undefined);
+      const schedulerError = new Error('AccessDenied');
+      scheduler.send.mockRejectedValueOnce(schedulerError);
 
       await expect(
         service.createBulkNotification({ ...dto, sendAt }),
@@ -287,6 +291,12 @@ describe('NotificationsService', () => {
         new InternalServerErrorException(
           'Failed to schedule bulk notification',
         ),
+      );
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Failed to schedule bulk notification',
+        schedulerError,
       );
     });
   });
