@@ -34,9 +34,8 @@ import {
  * volunteer can submit a match request. While loading it shows a spinner, and
  * if the request fails it shows an error with a "Try again" button. A
  * `HomebaseMap` shows each homebase, and clicking its pins toggles the Location
- * filter. On large
- * screens the map sits to the right of the cards; on mobile it fills the space
- * under the navbar and the cards sit in a `BottomSheet` over it.
+ * filter. On large screens the map sits to the right of the cards; on mobile it
+ * fills the space under the navbar and the cards sit in a `BottomSheet` over it.
  */
 const AnimalAvailability: React.FC = () => {
   const isMobile = useBreakpointValue(

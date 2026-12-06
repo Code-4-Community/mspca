@@ -5,7 +5,7 @@ import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import { Homebase } from '../types';
-import { HOMEBASE_POSITIONS } from '@utils/homebases';
+import { HOMEBASE_POSITIONS } from '@utils/animals';
 import pin from '../assets/map-pin.svg';
 import selectedPin from '../assets/map-pin-selected.svg';
 
