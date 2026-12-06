@@ -145,7 +145,6 @@ const PanelButton: React.FC<{
     minW="10"
     px="4"
     py="0.5"
-    gap="2"
     bg="neutral.subtle"
     color="neutral.fg"
     borderRadius="sm"
@@ -199,7 +198,8 @@ const ChipScrollButton: React.FC<{
  * with the new `AnimalFilterState`). Next to the button, "Clear Filters" resets
  * everything, and each selected animal type, restriction and location is shown
  * as a chip that removes itself when clicked. When the chips don't fit, arrow
- * buttons on either side scroll them.
+ * buttons on either side scroll them. On mobile the buttons are smaller and the
+ * chips move to their own row below them, so at least two fit before scrolling.
  */
 const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
   const [open, setOpen] = useState(false);
@@ -230,12 +230,11 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
   const shown = open ? draft : value;
 
   const removeChip = (key: CategoryKey, option: string) => {
-    const selected: string[] = shown[key];
-    const next = { ...shown, [key]: selected.filter((o) => o !== option) };
-    if (open) setDraft(next);
-    else onChange(next);
+    if (open) toggleDraft(key, option);
+    else onChange({ ...value, [key]: value[key].filter((o) => o !== option) });
   };
 
+  /** One chip per selected option, coloured by its restriction tag if it has one. */
   const chips = (Object.keys(shown) as CategoryKey[]).flatMap((key) =>
     shown[key].map((label) => ({
       key,
@@ -247,6 +246,7 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
     })),
   );
 
+  /** Works out whether the chip strip can scroll further left or right. */
   const updateCanScroll = useCallback(() => {
     const strip = chipStripRef.current;
     if (!strip) return;
@@ -256,6 +256,7 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
     });
   }, []);
 
+  /** Re-checks the scroll arrows whenever the strip or the chips change size. */
   useEffect(() => {
     const strip = chipStripRef.current;
     const row = chipRowRef.current;
@@ -266,6 +267,7 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
     return () => observer.disconnect();
   }, [updateCanScroll]);
 
+  /** Smoothly scrolls the chip strip one step left (-1) or right (1). */
   const scrollChips = (direction: 1 | -1) =>
     chipStripRef.current?.scrollBy({
       left: direction * CHIP_SCROLL_STEP,
@@ -275,7 +277,11 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
   const overflowing = canScroll.left || canScroll.right;
 
   return (
-    <Flex align="center" gap="3">
+    <Flex
+      direction={{ base: 'column', md: 'row' }}
+      align={{ base: 'stretch', md: 'center' }}
+      gap="3"
+    >
       <Flex align="center" gap="2" flex="none">
         <Popover.Root
           open={open}
@@ -285,14 +291,17 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
           <Popover.Trigger asChild>
             <Button
               aria-label="Filters"
-              w="60px"
-              h="11"
-              px="5"
-              gap="3"
-              bg="blue.blue3"
+              w={{ base: '44px', md: '60px' }}
+              h={{ base: '9', md: '11' }}
+              px={{ base: '3.5', md: '5' }}
+              bg={{ base: 'neutrals.black', md: 'blue.blue3' }}
               borderRadius="12px"
             >
-              <Icon asChild boxSize="5" color="neutral.contrast">
+              <Icon
+                asChild
+                boxSize={{ base: '4', md: '5' }}
+                color="neutral.contrast"
+              >
                 <ListFilter strokeWidth={1.5} aria-hidden />
               </Icon>
             </Button>
@@ -302,13 +311,9 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
               <Popover.Content
                 w="80"
                 h="96"
-                maxW="80"
                 bg="bg.panel"
                 borderRadius="2xl"
                 boxShadow="card"
-                flexDirection="column"
-                justifyContent="space-between"
-                alignItems="flex-start"
               >
                 <Flex w="80" flex="1" minH="0" direction="column">
                   <Flex
@@ -394,17 +399,16 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
         </Popover.Root>
         <Button
           variant="outline"
-          h="11"
-          minW="11"
-          px="5"
-          gap="3"
+          h={{ base: '9', md: '11' }}
+          minW={{ base: '9', md: '11' }}
+          px={{ base: '3.5', md: '5' }}
           border="none"
           borderRadius="12px"
           outline="1px solid"
           outlineColor="neutral.muted"
           outlineOffset="-1px"
           color="neutral.fg"
-          textStyle="body"
+          textStyle={{ base: 'body-small', md: 'body' }}
           fontWeight="semibold"
           onClick={() => {
             setDraft(EMPTY_FILTERS);
@@ -414,7 +418,13 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
           Clear Filters
         </Button>
       </Flex>
-      <Flex align="center" gap="2" flex="1" minW="0">
+      <Flex
+        display={chips.length === 0 ? 'none' : 'flex'}
+        align="center"
+        gap="2"
+        flex="1"
+        minW="0"
+      >
         {overflowing && (
           <ChipScrollButton
             direction={-1}
@@ -437,13 +447,13 @@ const AnimalFilters: React.FC<AnimalFiltersProps> = ({ value, onChange }) => {
                 flex="none"
                 whiteSpace="nowrap"
                 h="auto"
-                px="4"
-                py="2.5"
-                gap="2.5"
+                px={{ base: '3', md: '4' }}
+                py={{ base: '2', md: '2.5' }}
+                gap={{ base: '1.5', md: '2.5' }}
                 bg={chip.color}
                 color="white"
                 borderRadius="12px"
-                textStyle="body"
+                textStyle={{ base: 'body-small', md: 'body' }}
                 fontWeight="semibold"
                 onClick={() => removeChip(chip.key, chip.label)}
                 aria-label={`Remove ${chip.label} filter`}

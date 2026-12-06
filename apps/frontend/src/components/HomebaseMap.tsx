@@ -6,9 +6,11 @@ import 'leaflet/dist/leaflet.css';
 
 import { Homebase } from '../types';
 import { HOMEBASE_POSITIONS } from '@utils/homebases';
-import pin from '../assets/map-pin.png';
+import pin from '../assets/map-pin.svg';
+import selectedPin from '../assets/map-pin-selected.svg';
 
-const PIN_SIZE = 36;
+const PIN_WIDTH = 26;
+const PIN_HEIGHT = 36;
 const MIN_ZOOM = 6;
 const MAX_BOUNDS: L.LatLngBoundsExpression = [
   [40.5, -74.5],
@@ -16,11 +18,15 @@ const MAX_BOUNDS: L.LatLngBoundsExpression = [
 ];
 const SINGLE_PIN_ZOOM = 10;
 
-const pinIcon = L.icon({
-  iconUrl: pin,
-  iconSize: [PIN_SIZE, PIN_SIZE],
-  iconAnchor: [PIN_SIZE / 2, PIN_SIZE],
-});
+const makePinIcon = (iconUrl: string): L.Icon =>
+  L.icon({
+    iconUrl,
+    iconSize: [PIN_WIDTH, PIN_HEIGHT],
+    iconAnchor: [PIN_WIDTH / 2, PIN_HEIGHT],
+  });
+
+const pinIcon = makePinIcon(pin);
+const selectedPinIcon = makePinIcon(selectedPin);
 
 /**
  * Turns the map's scroll-wheel zoom on or off. Used on mobile so scrolling the
@@ -42,22 +48,26 @@ const ScrollZoomGuard: React.FC<{ enabled: boolean }> = ({ enabled }) => {
 
 interface HomebaseMapProps {
   homebases?: Homebase[];
+  selected?: Homebase[];
   onToggle?: (homebase: Homebase) => void;
   scrollWheelZoom?: boolean;
 }
 
 /**
  * A map of New England with a pin on each homebase in `homebases` (all of
- * them by default), with the tip of each pin on its homebase. Clicking a pin
- * calls `onToggle`. With one homebase the map centres on it at a closer zoom;
+ * them by default), with the tip of each pin on its homebase. Homebases in
+ * `selected` get the filled (highlighted) pin, the rest the outlined one.
+ * Clicking a pin calls `onToggle`. With one homebase the map centres on it at a closer zoom;
  * otherwise it fits all the pins. Zooming out and panning are limited to New
  * England. Set `scrollWheelZoom` to false to stop the scroll wheel zooming it.
  */
 const HomebaseMap: React.FC<HomebaseMapProps> = ({
   homebases = Object.values(Homebase),
+  selected = [],
   onToggle,
   scrollWheelZoom = true,
 }) => {
+  const selectedSet = new Set(selected);
   const positions = homebases.map((homebase) => HOMEBASE_POSITIONS[homebase]);
   const placement =
     positions.length === 1
@@ -83,6 +93,8 @@ const HomebaseMap: React.FC<HomebaseMapProps> = ({
         style={{ height: '100%', width: '100%' }}
       >
         <ScrollZoomGuard enabled={scrollWheelZoom} />
+        {/* TODO: OpenStreetMap's tile servers are only for light use. Switch to a
+            production tile provider (e.g. Mapbox) before launch. */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -91,7 +103,7 @@ const HomebaseMap: React.FC<HomebaseMapProps> = ({
           <Marker
             key={homebase}
             position={HOMEBASE_POSITIONS[homebase]}
-            icon={pinIcon}
+            icon={selectedSet.has(homebase) ? selectedPinIcon : pinIcon}
             alt={homebase}
             eventHandlers={
               onToggle ? { click: () => onToggle(homebase) } : undefined

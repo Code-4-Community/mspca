@@ -84,7 +84,11 @@ const AnimalAvailability: React.FC = () => {
   );
 
   const map = (
-    <HomebaseMap onToggle={toggleLocation} scrollWheelZoom={!isMobile} />
+    <HomebaseMap
+      selected={activeFilters.locations}
+      onToggle={toggleLocation}
+      scrollWheelZoom={!isMobile}
+    />
   );
 
   const animalList = loading ? (
