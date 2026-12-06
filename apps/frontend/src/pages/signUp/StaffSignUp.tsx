@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Field, NativeSelect, Textarea } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
+import AccountCreatedStep from '@components/signUp/AccountCreatedStep';
 import AccountEmailField from '@components/signUp/AccountEmailField';
-import PasswordFields from '@components/signUp/PasswordFields';
+import AdditionalCommentsStep from '@components/signUp/AdditionalCommentsStep';
+import PasswordStep from '@components/signUp/PasswordStep';
 import PersonalInfoFields, {
   EMPTY_PERSONAL_INFO,
   isPersonalInfoComplete,
@@ -15,10 +16,10 @@ import ResidenceFields, {
   isResidenceComplete,
   type Residence,
 } from '@components/signUp/ResidenceFields';
+import SelectField from '@components/signUp/SelectField';
 import SignUpLayout from '@components/signUp/SignUpLayout';
 import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
 import { StaffType } from '../../types';
-import { getPasswordChecks } from '@utils/password';
 import { getCreateAccountErrorMessage, isMspcaEmail } from '@utils/signUp';
 import { ROUTES } from '../../routes';
 
@@ -35,6 +36,11 @@ const STEPS = [
   'done',
 ] as const;
 type Step = (typeof STEPS)[number];
+
+const STAFF_TYPE_OPTIONS = Object.values(StaffType).map((type) => ({
+  value: type,
+  label: type,
+}));
 
 /**
  * Create-account flow for MSPCA staff. Like the volunteer flow, but with a
@@ -100,28 +106,12 @@ const StaffSignUp: React.FC = () => {
           }
         >
           <PersonalInfoFields value={info} onChange={setInfo} requireMspcaEmail>
-            <Field.Root required>
-              <Field.Label>
-                Staff Type
-                <Field.RequiredIndicator />
-              </Field.Label>
-              <NativeSelect.Root size="sm">
-                <NativeSelect.Field
-                  placeholder="Select"
-                  value={staffType}
-                  onChange={(event) =>
-                    setStaffType(event.target.value as StaffType)
-                  }
-                >
-                  {Object.values(StaffType).map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </NativeSelect.Field>
-                <NativeSelect.Indicator />
-              </NativeSelect.Root>
-            </Field.Root>
+            <SelectField
+              label="Staff Type"
+              value={staffType}
+              onChange={setStaffType}
+              options={STAFF_TYPE_OPTIONS}
+            />
           </PersonalInfoFields>
         </SignUpLayout>
       );
@@ -140,42 +130,24 @@ const StaffSignUp: React.FC = () => {
 
     case 'comments':
       return (
-        <SignUpLayout
-          description="Feel free to share any additional information"
+        <AdditionalCommentsStep
+          value={notes}
+          onChange={setNotes}
           onBack={back}
           onSubmit={next}
-        >
-          <Field.Root>
-            <Field.Label>Additional Comments</Field.Label>
-            <Textarea
-              size="sm"
-              rows={4}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </Field.Root>
-        </SignUpLayout>
+        />
       );
 
     case 'password':
       return (
-        <SignUpLayout
-          description="Create a new password based on the requirements listed below"
+        <PasswordStep
+          password={password}
+          confirmPassword={confirmPassword}
+          onPasswordChange={setPassword}
+          onConfirmPasswordChange={setConfirmPassword}
           onBack={back}
           onSubmit={next}
-          submitDisabled={
-            !getPasswordChecks(password, confirmPassword).every(
-              (check) => check.met,
-            )
-          }
-        >
-          <PasswordFields
-            password={password}
-            confirmPassword={confirmPassword}
-            onPasswordChange={setPassword}
-            onConfirmPasswordChange={setConfirmPassword}
-          />
-        </SignUpLayout>
+        />
       );
 
     case 'email': {
@@ -213,17 +185,7 @@ const StaffSignUp: React.FC = () => {
       );
 
     case 'done':
-      return (
-        // TODO: staff are active right away in the backend; confirm with the
-        // design whether they should see the approval message.
-        <SignUpLayout
-          title="Account Created!"
-          description="Please allow 3-5 days for an MSPCA staff member to approve your account"
-          submitLabel="Log In"
-          onSubmit={() => navigate(ROUTES.SIGN_IN)}
-          showLogIn={false}
-        />
-      );
+      return <AccountCreatedStep />;
   }
 };
 

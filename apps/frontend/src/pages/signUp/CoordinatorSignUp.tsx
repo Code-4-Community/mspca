@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { GridItem, Text } from '@chakra-ui/react';
+import { GridItem } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
+import AccountCreatedStep from '@components/signUp/AccountCreatedStep';
 import HomebaseSelect from '@components/signUp/HomebaseSelect';
-import PasswordFields from '@components/signUp/PasswordFields';
+import PasswordStep from '@components/signUp/PasswordStep';
 import PersonalInfoFields, {
   EMPTY_PERSONAL_INFO,
   isPersonalInfoComplete,
@@ -13,7 +14,6 @@ import PersonalInfoFields, {
 import SignUpLayout from '@components/signUp/SignUpLayout';
 import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
 import { Homebase } from '../../types';
-import { getPasswordChecks } from '@utils/password';
 import { getCreateAccountErrorMessage } from '@utils/signUp';
 import { ROUTES } from '../../routes';
 
@@ -79,32 +79,19 @@ const CoordinatorSignUp: React.FC = () => {
     return (
       // TODO: the coordinator hi-fi has no password or code screens; these
       // reuse the volunteer ones until the design confirms.
-      <SignUpLayout
-        description="Create a new password based on the requirements listed below"
+      <PasswordStep
+        password={password}
+        confirmPassword={confirmPassword}
+        onPasswordChange={setPassword}
+        onConfirmPasswordChange={setConfirmPassword}
         onBack={() => {
           setError(null);
           setStep('info');
         }}
         onSubmit={createAccount}
-        submitDisabled={
-          !getPasswordChecks(password, confirmPassword).every(
-            (check) => check.met,
-          )
-        }
         submitting={submitting}
-      >
-        <PasswordFields
-          password={password}
-          confirmPassword={confirmPassword}
-          onPasswordChange={setPassword}
-          onConfirmPasswordChange={setConfirmPassword}
-        />
-        {error && (
-          <Text textStyle="sm" color="fg.error" role="alert">
-            {error}
-          </Text>
-        )}
-      </SignUpLayout>
+        error={error}
+      />
     );
   }
 
@@ -120,17 +107,7 @@ const CoordinatorSignUp: React.FC = () => {
     );
   }
 
-  return (
-    // TODO: coordinators are active right away in the backend; confirm with
-    // the design whether they should see the approval message.
-    <SignUpLayout
-      title="Account Created!"
-      description="Please allow 3-5 days for an MSPCA staff member to approve your account"
-      submitLabel="Log In"
-      onSubmit={() => navigate(ROUTES.SIGN_IN)}
-      showLogIn={false}
-    />
-  );
+  return <AccountCreatedStep />;
 };
 
 export default CoordinatorSignUp;

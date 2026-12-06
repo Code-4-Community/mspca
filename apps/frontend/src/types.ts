@@ -133,6 +133,25 @@ export interface CreateStaffBody {
   staffType: StaffType;
 }
 
+export interface Staff {
+  staffId: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  address: string;
+  city: string;
+  zipcode: string;
+  homebase: Homebase;
+  notes: string | null;
+  mostRecentWaiverSigned: boolean;
+  staffType: StaffType;
+  active: boolean;
+  cognitoSub: string;
+  assignedCoordinators?: Coordinator[];
+}
+
 // Body for every confirm endpoint (volunteers, coordinators, staff): the email
 // the account was created with and the six-digit code Cognito emailed.
 export interface ConfirmSignUpBody {

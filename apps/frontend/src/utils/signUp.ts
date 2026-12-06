@@ -4,6 +4,31 @@ const DEFAULT_CREATE_ACCOUNT_ERROR_MESSAGE =
   'Something went wrong. Please try again';
 
 /**
+ * Whether an email looks valid: something@something.tld with no spaces. A
+ * quick check so Continue stays disabled; the backend still validates it.
+ *
+ * @param email - The email as typed.
+ * @returns True if it has the shape of an email (surrounding spaces ignored).
+ */
+export const isValidEmail = (email: string): boolean =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+/**
+ * Whether a phone number is a valid US number, matching the backend's
+ * `@IsPhoneNumber('US')` closely enough to catch typos before the account is
+ * created. Formatting characters (spaces, dashes, dots, brackets, +) are
+ * ignored. It needs 10 digits, optionally after a leading 1, and the area code
+ * and exchange can't start with 0 or 1.
+ *
+ * @param phone - The phone number as typed.
+ * @returns True if it's a valid US number.
+ */
+export const isValidUsPhone = (phone: string): boolean => {
+  if (/[^\d\s\-().+]/.test(phone)) return false;
+  return /^1?[2-9]\d{2}[2-9]\d{6}$/.test(phone.replace(/\D/g, ''));
+};
+
+/**
  * Whether an email is an MSPCA address. Coordinators and staff must sign up
  * with one; the backend checks this too.
  *

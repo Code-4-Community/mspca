@@ -1,7 +1,9 @@
 import { Button, Stack } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
-import SignUpLayout from '@components/signUp/SignUpLayout';
+import SignUpLayout, {
+  PRIMARY_BUTTON_STYLES,
+} from '@components/signUp/SignUpLayout';
 import { ROUTES } from '../../routes';
 
 /**
@@ -18,13 +20,22 @@ const CreateAccount: React.FC = () => {
       showLogIn={false}
     >
       <Stack gap="4">
-        <Button onClick={() => navigate(ROUTES.CREATE_VOLUNTEER_ACCOUNT)}>
+        <Button
+          {...PRIMARY_BUTTON_STYLES}
+          onClick={() => navigate(ROUTES.CREATE_VOLUNTEER_ACCOUNT)}
+        >
           Foster Volunteer
         </Button>
-        <Button onClick={() => navigate(ROUTES.CREATE_COORDINATOR_ACCOUNT)}>
+        <Button
+          {...PRIMARY_BUTTON_STYLES}
+          onClick={() => navigate(ROUTES.CREATE_COORDINATOR_ACCOUNT)}
+        >
           Foster Coordinator
         </Button>
-        <Button onClick={() => navigate(ROUTES.CREATE_STAFF_ACCOUNT)}>
+        <Button
+          {...PRIMARY_BUTTON_STYLES}
+          onClick={() => navigate(ROUTES.CREATE_STAFF_ACCOUNT)}
+        >
           MSPCA Staff
         </Button>
       </Stack>

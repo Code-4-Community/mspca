@@ -1,6 +1,11 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 
-import { getCreateAccountErrorMessage, isMspcaEmail } from './signUp';
+import {
+  getCreateAccountErrorMessage,
+  isMspcaEmail,
+  isValidEmail,
+  isValidUsPhone,
+} from './signUp';
 
 // Builds an error like the one axios throws when the backend responds.
 const responseError = (status: number, message: unknown): AxiosError =>
@@ -11,6 +16,38 @@ const responseError = (status: number, message: unknown): AxiosError =>
     headers: {},
     config: { headers: new AxiosHeaders() },
   });
+
+describe('isValidEmail', () => {
+  it('accepts a normal email, ignoring surrounding spaces', () => {
+    expect(isValidEmail('jane+test@gmail.com')).toBe(true);
+    expect(isValidEmail('  jane@mspca.org ')).toBe(true);
+  });
+
+  it('rejects emails without an @, a domain dot, or with spaces inside', () => {
+    expect(isValidEmail('jane')).toBe(false);
+    expect(isValidEmail('jane@gmail')).toBe(false);
+    expect(isValidEmail('ja ne@gmail.com')).toBe(false);
+    expect(isValidEmail('')).toBe(false);
+  });
+});
+
+describe('isValidUsPhone', () => {
+  it('accepts 10-digit US numbers in common formats, with or without a leading 1', () => {
+    expect(isValidUsPhone('6175551234')).toBe(true);
+    expect(isValidUsPhone('(617) 555-1234')).toBe(true);
+    expect(isValidUsPhone('617.555.1234')).toBe(true);
+    expect(isValidUsPhone('+1 617-555-1234')).toBe(true);
+  });
+
+  it('rejects the wrong number of digits, letters, and area codes or exchanges starting with 0 or 1', () => {
+    expect(isValidUsPhone('617555123')).toBe(false);
+    expect(isValidUsPhone('61755512345')).toBe(false);
+    expect(isValidUsPhone('617-555-12ab')).toBe(false);
+    expect(isValidUsPhone('117-555-1234')).toBe(false);
+    expect(isValidUsPhone('617-155-1234')).toBe(false);
+    expect(isValidUsPhone('')).toBe(false);
+  });
+});
 
 describe('isMspcaEmail', () => {
   it('accepts an @mspca.org email, ignoring case and spaces', () => {

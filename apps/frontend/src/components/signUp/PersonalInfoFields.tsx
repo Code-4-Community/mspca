@@ -1,6 +1,6 @@
 import { Field, Grid, GridItem, Input } from '@chakra-ui/react';
 
-import { isMspcaEmail } from '@utils/signUp';
+import { isMspcaEmail, isValidEmail, isValidUsPhone } from '@utils/signUp';
 
 export interface PersonalInfo {
   firstName: string;
@@ -19,8 +19,42 @@ export const EMPTY_PERSONAL_INFO: PersonalInfo = {
 };
 
 /**
- * Whether the required personal info is filled in, and the email is an
- * MSPCA address when one is required.
+ * The error to show under each phone and email field, or null when it's fine.
+ * A field is only flagged once something is typed in it, so the form doesn't
+ * start out red; empty required fields just keep Continue disabled.
+ */
+const getPersonalInfoErrors = (
+  info: PersonalInfo,
+  requireMspcaEmail: boolean,
+): Record<'phone' | 'secondaryPhone' | 'email', string | null> => {
+  const typed = (value: string) => value.trim() !== '';
+  const phoneError = (value: string) =>
+    typed(value) && !isValidUsPhone(value)
+      ? 'Enter a valid US phone number'
+      : null;
+
+  let emailError: string | null = null;
+  if (typed(info.email) && !isValidEmail(info.email)) {
+    emailError = 'Enter a valid email address';
+  } else if (
+    typed(info.email) &&
+    requireMspcaEmail &&
+    !isMspcaEmail(info.email)
+  ) {
+    emailError = 'Email must end in @mspca.org';
+  }
+
+  return {
+    phone: phoneError(info.phone),
+    secondaryPhone: phoneError(info.secondaryPhone),
+    email: emailError,
+  };
+};
+
+/**
+ * Whether the required personal info is filled in and valid: the phone
+ * numbers are valid US numbers (the secondary one only if given), the email
+ * is valid, and it's an MSPCA address when one is required.
  */
 export const isPersonalInfoComplete = (
   info: PersonalInfo,
@@ -29,7 +63,9 @@ export const isPersonalInfoComplete = (
   [info.firstName, info.lastName, info.phone, info.email].every(
     (value) => value.trim() !== '',
   ) &&
-  (!requireMspcaEmail || isMspcaEmail(info.email));
+  Object.values(getPersonalInfoErrors(info, requireMspcaEmail)).every(
+    (error) => error === null,
+  );
 
 interface PersonalInfoFieldsProps {
   value: PersonalInfo;
@@ -88,11 +124,7 @@ const PersonalInfoFields: React.FC<PersonalInfoFieldsProps> = ({
   const update = (field: keyof PersonalInfo) => (fieldValue: string) =>
     onChange({ ...value, [field]: fieldValue });
 
-  // Only flag the email once something is typed, so the form doesn't start red.
-  const emailError =
-    requireMspcaEmail && value.email.trim() !== '' && !isMspcaEmail(value.email)
-      ? 'Email must end in @mspca.org'
-      : null;
+  const errors = getPersonalInfoErrors(value, requireMspcaEmail);
 
   return (
     <Grid templateColumns="repeat(2, 1fr)" columnGap="4" rowGap="5">
@@ -117,12 +149,14 @@ const PersonalInfoFields: React.FC<PersonalInfoFieldsProps> = ({
         autoComplete="tel"
         value={value.phone}
         onChange={update('phone')}
+        error={errors.phone}
       />
       <TextField
         label="Secondary Phone #"
         type="tel"
         value={value.secondaryPhone}
         onChange={update('secondaryPhone')}
+        error={errors.secondaryPhone}
       />
       <GridItem colSpan={children ? 1 : 2}>
         <TextField
@@ -132,7 +166,7 @@ const PersonalInfoFields: React.FC<PersonalInfoFieldsProps> = ({
           autoComplete="email"
           value={value.email}
           onChange={update('email')}
-          error={emailError}
+          error={errors.email}
         />
       </GridItem>
       {children}

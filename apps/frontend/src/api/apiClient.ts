@@ -12,6 +12,7 @@ import type {
   CreateVolunteerBody,
   CreateMatchBody,
   Match,
+  Staff,
   Volunteer,
 } from '../types';
 
@@ -87,8 +88,8 @@ export class ApiClient {
     await this.post('/api/coordinators/confirm', body);
   }
 
-  public async createStaff(body: CreateStaffBody): Promise<void> {
-    await this.post('/api/staff', body);
+  public async createStaff(body: CreateStaffBody): Promise<Staff> {
+    return this.post('/api/staff', body) as Promise<Staff>;
   }
 
   public async confirmStaff(body: ConfirmSignUpBody): Promise<void> {

@@ -1,23 +1,18 @@
 import { useState } from 'react';
-import {
-  Checkbox,
-  Field,
-  Fieldset,
-  Stack,
-  Text,
-  Textarea,
-} from '@chakra-ui/react';
+import { Checkbox, Fieldset, Stack, Text } from '@chakra-ui/react';
 import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
+import AccountCreatedStep from '@components/signUp/AccountCreatedStep';
 import AccountEmailField from '@components/signUp/AccountEmailField';
+import AdditionalCommentsStep from '@components/signUp/AdditionalCommentsStep';
 import InhabitantsFields, {
   EMPTY_INHABITANTS,
   isInhabitantsComplete,
   toInhabitantsBody,
   type Inhabitants,
 } from '@components/signUp/InhabitantsFields';
-import PasswordFields from '@components/signUp/PasswordFields';
+import PasswordStep from '@components/signUp/PasswordStep';
 import PersonalInfoFields, {
   EMPTY_PERSONAL_INFO,
   isPersonalInfoComplete,
@@ -32,8 +27,7 @@ import SignUpLayout from '@components/signUp/SignUpLayout';
 import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
 import YesNoField from '@components/signUp/YesNoField';
 import { FosterType } from '../../types';
-import { getPasswordChecks } from '@utils/password';
-import { getCreateAccountErrorMessage } from '@utils/signUp';
+import { getCreateAccountErrorMessage, isValidEmail } from '@utils/signUp';
 import { ROUTES } from '../../routes';
 
 // In the order they're shown. 'email' is where the account is created.
@@ -219,62 +213,50 @@ const VolunteerSignUp: React.FC = () => {
 
     case 'comments':
       return (
-        <SignUpLayout
-          description="Feel free to share any additional information"
+        <AdditionalCommentsStep
+          value={notes}
+          onChange={setNotes}
           onBack={back}
           onSubmit={next}
-        >
-          <Field.Root>
-            <Field.Label>Additional Comments</Field.Label>
-            <Textarea
-              size="sm"
-              rows={4}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
-          </Field.Root>
-        </SignUpLayout>
+        />
       );
 
     case 'password':
       return (
-        <SignUpLayout
-          description="Create a new password based on the requirements listed below"
+        <PasswordStep
+          password={password}
+          confirmPassword={confirmPassword}
+          onPasswordChange={setPassword}
+          onConfirmPasswordChange={setConfirmPassword}
           onBack={back}
           onSubmit={next}
-          submitDisabled={
-            !getPasswordChecks(password, confirmPassword).every(
-              (check) => check.met,
-            )
-          }
-        >
-          <PasswordFields
-            password={password}
-            confirmPassword={confirmPassword}
-            onPasswordChange={setPassword}
-            onConfirmPasswordChange={setConfirmPassword}
-          />
-        </SignUpLayout>
+        />
       );
 
-    case 'email':
+    case 'email': {
+      // Pre-filled from the first step and kept in sync with it, so the
+      // account is created with whatever email is here. Only flagged once
+      // something is typed.
+      const emailError =
+        email !== '' && !isValidEmail(email)
+          ? 'Enter a valid email address'
+          : error;
       return (
-        // Pre-filled from the first step and kept in sync with it, so the
-        // account is created with whatever email is here.
         <SignUpLayout
           description="Enter the email address to be associated with your account"
           onBack={back}
           onSubmit={createAccount}
-          submitDisabled={email === ''}
+          submitDisabled={!isValidEmail(email)}
           submitting={submitting}
         >
           <AccountEmailField
             value={info.email}
             onChange={(newEmail) => setInfo({ ...info, email: newEmail })}
-            error={error}
+            error={emailError}
           />
         </SignUpLayout>
       );
+    }
 
     case 'verify':
       // No back arrow: the account already exists, so going back and
@@ -288,15 +270,7 @@ const VolunteerSignUp: React.FC = () => {
       );
 
     case 'done':
-      return (
-        <SignUpLayout
-          title="Account Created!"
-          description="Please allow 3-5 days for an MSPCA staff member to approve your account"
-          submitLabel="Log In"
-          onSubmit={() => navigate(ROUTES.SIGN_IN)}
-          showLogIn={false}
-        />
-      );
+      return <AccountCreatedStep />;
   }
 };
 

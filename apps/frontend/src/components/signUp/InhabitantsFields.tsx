@@ -6,12 +6,12 @@ import {
   Grid,
   IconButton,
   Input,
-  NativeSelect,
   Stack,
   Text,
 } from '@chakra-ui/react';
 import { CircleX, Plus } from 'lucide-react';
 
+import SelectField from '@components/signUp/SelectField';
 import YesNoField from '@components/signUp/YesNoField';
 import { FosterType, type PetBody } from '../../types';
 
@@ -83,33 +83,6 @@ const range = (count: number): number[] =>
 
 const yearsLabel = (years: number): string =>
   `${years} ${years === 1 ? 'year' : 'years'}`;
-
-interface SelectProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-}
-
-const Select: React.FC<SelectProps> = ({ label, value, onChange, options }) => (
-  <Field.Root required>
-    <Field.Label>{label}</Field.Label>
-    <NativeSelect.Root size="sm">
-      <NativeSelect.Field
-        placeholder="Select"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </NativeSelect.Field>
-      <NativeSelect.Indicator />
-    </NativeSelect.Root>
-  </Field.Root>
-);
 
 interface EntryCardProps {
   title: string;
@@ -205,7 +178,8 @@ const InhabitantsFields: React.FC<InhabitantsFieldsProps> = ({
                 })
               }
             >
-              <Select
+              <SelectField
+                showRequiredIndicator={false}
                 label="Age"
                 value={age}
                 onChange={(newAge) => setChildAge(index, newAge)}
@@ -246,7 +220,8 @@ const InhabitantsFields: React.FC<InhabitantsFieldsProps> = ({
               }
             >
               <Grid templateColumns="repeat(2, 1fr)" columnGap="3" rowGap="3">
-                <Select
+                <SelectField
+                  showRequiredIndicator={false}
                   label="Species"
                   value={pet.species}
                   onChange={(species) =>
@@ -267,7 +242,8 @@ const InhabitantsFields: React.FC<InhabitantsFieldsProps> = ({
                     }
                   />
                 </Field.Root>
-                <Select
+                <SelectField
+                  showRequiredIndicator={false}
                   label="Age (years)"
                   value={pet.ageYear}
                   onChange={(ageYear) => setPet(index, { ageYear })}
@@ -276,7 +252,8 @@ const InhabitantsFields: React.FC<InhabitantsFieldsProps> = ({
                     label: yearsLabel(years),
                   }))}
                 />
-                <Select
+                <SelectField
+                  showRequiredIndicator={false}
                   label="Age (months)"
                   value={pet.ageMonth}
                   onChange={(ageMonth) => setPet(index, { ageMonth })}
