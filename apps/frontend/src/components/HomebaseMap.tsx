@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Box } from '@chakra-ui/react';
+import { Box, useBreakpointValue } from '@chakra-ui/react';
 import L from 'leaflet';
 import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -9,8 +9,10 @@ import { HOMEBASE_POSITIONS } from '@utils/animals';
 import pin from '../assets/map-pin.svg';
 import selectedPin from '../assets/map-pin-selected.svg';
 
-const PIN_WIDTH = 26;
-const PIN_HEIGHT = 36;
+const PIN_SIZES = {
+  mobile: [26, 36],
+  desktop: [40, 56],
+} satisfies Record<string, L.PointTuple>;
 const MIN_ZOOM = 6;
 const MAX_BOUNDS: L.LatLngBoundsExpression = [
   [40.5, -74.5],
@@ -18,15 +20,23 @@ const MAX_BOUNDS: L.LatLngBoundsExpression = [
 ];
 const SINGLE_PIN_ZOOM = 10;
 
-const makePinIcon = (iconUrl: string): L.Icon =>
+const makePinIcon = (iconUrl: string, [width, height]: L.PointTuple): L.Icon =>
   L.icon({
     iconUrl,
-    iconSize: [PIN_WIDTH, PIN_HEIGHT],
-    iconAnchor: [PIN_WIDTH / 2, PIN_HEIGHT],
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height],
   });
 
-const pinIcon = makePinIcon(pin);
-const selectedPinIcon = makePinIcon(selectedPin);
+const PIN_ICONS = {
+  mobile: {
+    default: makePinIcon(pin, PIN_SIZES.mobile),
+    selected: makePinIcon(selectedPin, PIN_SIZES.mobile),
+  },
+  desktop: {
+    default: makePinIcon(pin, PIN_SIZES.desktop),
+    selected: makePinIcon(selectedPin, PIN_SIZES.desktop),
+  },
+};
 
 /**
  * Turns the map's scroll-wheel zoom on or off. Used on mobile so scrolling the
@@ -56,9 +66,10 @@ interface HomebaseMapProps {
 /**
  * A map of New England with a pin on each homebase in `homebases` (all of
  * them by default), with the tip of each pin on its homebase. Homebases in
- * `selected` get the filled (highlighted) pin, the rest the outlined one.
- * Clicking a pin calls `onToggle`. With one homebase the map centres on it at a closer zoom;
- * otherwise it fits all the pins. Zooming out and panning are limited to New
+ * `selected` get the filled (highlighted) pin, the rest the outlined one. Pins
+ * are 26x36px on mobile and 40x56px from the `lg` breakpoint up. Clicking a
+ * pin calls `onToggle`. With one homebase the map centres on it at a closer
+ * zoom; otherwise it fits all the pins. Zooming out and panning are limited to New
  * England. Set `scrollWheelZoom` to false to stop the scroll wheel zooming it.
  */
 const HomebaseMap: React.FC<HomebaseMapProps> = ({
@@ -67,6 +78,11 @@ const HomebaseMap: React.FC<HomebaseMapProps> = ({
   onToggle,
   scrollWheelZoom = true,
 }) => {
+  const isDesktop = useBreakpointValue(
+    { base: false, lg: true },
+    { ssr: false },
+  );
+  const icons = isDesktop ? PIN_ICONS.desktop : PIN_ICONS.mobile;
   const selectedSet = new Set(selected);
   const positions = homebases.map((homebase) => HOMEBASE_POSITIONS[homebase]);
   const placement =
@@ -103,7 +119,7 @@ const HomebaseMap: React.FC<HomebaseMapProps> = ({
           <Marker
             key={homebase}
             position={HOMEBASE_POSITIONS[homebase]}
-            icon={selectedSet.has(homebase) ? selectedPinIcon : pinIcon}
+            icon={selectedSet.has(homebase) ? icons.selected : icons.default}
             alt={homebase}
             eventHandlers={
               onToggle ? { click: () => onToggle(homebase) } : undefined
