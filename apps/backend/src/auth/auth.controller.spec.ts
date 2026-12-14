@@ -17,6 +17,8 @@ import { FosterVolunteer } from '../volunteers/volunteers.entity';
 import { FosterStaff } from '../staff/staff.entity';
 import { FosterCoordinator } from '../coordinators/coordinators.entity';
 import { Owner } from '../owners/owners.entity';
+import { VolunteerStatus } from '../volunteers/volunteers.types';
+import { AuthErrorCode } from './auth.types';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -93,7 +95,22 @@ describe('AuthController', () => {
       });
       expect(warnSpy).not.toHaveBeenCalled();
     });
+    it('rejects a pending volunteer with ACCOUNT_PENDING', async () => {
+      cognitoService.getUser.mockReturnValue(
+        payloadWithGroups([CognitoRole.FosterVolunteer]),
+      );
+      volunteersService.findByCognitoSubOrFail.mockResolvedValue({
+        ...volunteer,
+        status: VolunteerStatus.PENDING,
+      } as FosterVolunteer);
 
+      const error = await controller.getMe(request).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toMatchObject({
+        code: AuthErrorCode.ACCOUNT_PENDING,
+      });
+    });
     it('returns the staff member for a Staff user', async () => {
       cognitoService.getUser.mockReturnValue(
         payloadWithGroups([CognitoRole.Staff]),

@@ -7,9 +7,9 @@ import { signIn, signOut } from 'aws-amplify/auth';
 
 import { useCurrentUser } from '../auth/userContext';
 import {
+  BLOCKED_ACCOUNT_MESSAGES,
   DEFAULT_SIGN_IN_ERROR_MESSAGE,
   getSignInErrorMessage,
-  INACTIVE_ACCOUNT_MESSAGE,
   isUserNotConfirmedError,
 } from '../auth/signInErrors';
 import AuthLayout from '../components/auth/AuthLayout';
@@ -31,7 +31,7 @@ const SignIn: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { authStatus } = useAuthenticator((context) => [context.authStatus]);
-  const { currentUser, loading, accountInactive } = useCurrentUser();
+  const { currentUser, loading, blockedReason } = useCurrentUser();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -42,17 +42,18 @@ const SignIn: React.FC = () => {
   } | null;
 
   const [email, setEmail] = useState(locationState?.email ?? '');
-  // An inactive user got past Cognito but not /api/auth/me, so sign them out.
-  // While they're still signed in, the message comes straight from
-  // accountInactive (see shownError below). Signing out resets that flag, so
-  // the message is copied into error state once sign-out settles, keeping it
-  // on screen afterwards.
+  // A blocked user (inactive, or awaiting approval) got past Cognito but not
+  // /api/auth/me, so sign them out. While they're still signed in, the message
+  // comes straight from blockedReason (see shownError below). Signing out
+  // resets it, so the message is copied into error state once sign-out
+  // settles, keeping it on screen afterwards.
   useEffect(() => {
-    if (!accountInactive) return;
+    if (!blockedReason) return;
+    const message = BLOCKED_ACCOUNT_MESSAGES[blockedReason];
     signOut()
       .catch((err) => console.error('Failed to sign out', err))
-      .finally(() => setError(INACTIVE_ACCOUNT_MESSAGE));
-  }, [accountInactive]);
+      .finally(() => setError(message));
+  }, [blockedReason]);
 
   // Once the user is loaded, go back to the page they were trying to reach.
   if (currentUser) {
@@ -66,9 +67,11 @@ const SignIn: React.FC = () => {
     authStatus === 'authenticated' &&
     !loading &&
     currentUser === null &&
-    !accountInactive;
+    blockedReason === null;
   const checkingAccount = authStatus === 'authenticated' && loading;
-  const shownError = accountInactive ? INACTIVE_ACCOUNT_MESSAGE : error;
+  const shownError = blockedReason
+    ? BLOCKED_ACCOUNT_MESSAGES[blockedReason]
+    : error;
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     // Stops the browser from reloading the page, its default for forms.

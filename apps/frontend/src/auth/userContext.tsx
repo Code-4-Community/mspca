@@ -4,27 +4,35 @@ import { useAuthenticator } from '@aws-amplify/ui-react';
 import apiClient from '@api/apiClient';
 import type { AuthenticatedUser } from '../types';
 import { isAuthEnabled } from './auth.config';
-import { isAccountInactive } from './accountStatus';
+import {
+  type AccountBlockReason,
+  isAccountInactive,
+  isPendingApprovalError,
+} from './accountStatus';
 
 type UserContextValue = {
   /** The signed-in user and their role, or null if no one is signed in. */
   currentUser: AuthenticatedUser | null;
   /** True while we're still finding out who is signed in. */
   loading: boolean;
-  /** True if Cognito signed someone in but their account is inactive. */
-  accountInactive: boolean;
+  /** Why Cognito signed someone in but the app won't let them in, if it won't. */
+  blockedReason: AccountBlockReason | null;
 };
 
 /** Where the GET /api/auth/me request for the signed-in user is at. */
 type FetchState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'done'; user: AuthenticatedUser | null; inactive: boolean };
+  | {
+      status: 'done';
+      user: AuthenticatedUser | null;
+      blockedReason: AccountBlockReason | null;
+    };
 
 const UserContext = createContext<UserContextValue>({
   currentUser: null,
   loading: false,
-  accountInactive: false,
+  blockedReason: null,
 });
 
 /**
@@ -58,16 +66,28 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
         // Cognito still lets inactive users sign in, since deactivating only
         // changes their status in the database, so they're stopped here.
         if (isAccountInactive(user)) {
-          setFetchState({ status: 'done', user: null, inactive: true });
+          setFetchState({
+            status: 'done',
+            user: null,
+            blockedReason: 'inactive',
+          });
         } else {
-          setFetchState({ status: 'done', user, inactive: false });
+          setFetchState({ status: 'done', user, blockedReason: null });
         }
       } catch (error) {
-        if (!cancelled) {
-          // TODO: replace with an error toast once we have one.
-          console.error('Failed to load the signed-in user', error);
-          setFetchState({ status: 'done', user: null, inactive: false });
+        if (cancelled) return;
+        // The backend refuses volunteers who are still awaiting approval.
+        if (isPendingApprovalError(error)) {
+          setFetchState({
+            status: 'done',
+            user: null,
+            blockedReason: 'pending',
+          });
+          return;
         }
+        // TODO: replace with an error toast once we have one.
+        console.error('Failed to load the signed-in user', error);
+        setFetchState({ status: 'done', user: null, blockedReason: null });
       }
     };
 
@@ -86,7 +106,7 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
   const state: FetchState =
     authStatus === 'authenticated' ? fetchState : { status: 'idle' };
 
-  const accountInactive = state.status === 'done' && state.inactive;
+  const blockedReason = state.status === 'done' ? state.blockedReason : null;
   const currentUser = state.status === 'done' ? state.user : null;
   const loading = authStatus === 'configuring' || state.status === 'loading';
 
@@ -94,7 +114,7 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
   // this Provider and gives it to every component below that reads
   // UserContext (through useCurrentUser), re-rendering them when it changes.
   return (
-    <UserContext.Provider value={{ currentUser, loading, accountInactive }}>
+    <UserContext.Provider value={{ currentUser, loading, blockedReason }}>
       {children}
     </UserContext.Provider>
   );
@@ -112,7 +132,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
   if (!isAuthEnabled()) {
     return (
       <UserContext.Provider
-        value={{ currentUser: null, loading: false, accountInactive: false }}
+        value={{ currentUser: null, loading: false, blockedReason: null }}
       >
         {children}
       </UserContext.Provider>

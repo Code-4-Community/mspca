@@ -18,6 +18,7 @@ import {
 } from '../auth/confirmEmailErrors';
 import { ROUTES } from '../routes';
 import apiClient from '@api/apiClient';
+import { PENDING_APPROVAL_MESSAGE } from '../auth/signInErrors';
 
 /**
  * Where sign-in sends unconfirmed users. Emails them a new code on arrival,
@@ -83,7 +84,7 @@ const ConfirmEmail: React.FC = () => {
         state: {
           email,
           from: state?.from,
-          notice: 'Your email is confirmed. Please sign in.',
+          notice: PENDING_APPROVAL_MESSAGE,
         },
       });
     } catch (err) {

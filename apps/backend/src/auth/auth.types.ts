@@ -13,3 +13,11 @@ export type AuthenticatedUser =
   | { role: CognitoRole.Staff; user: FosterStaff }
   | { role: CognitoRole.FosterCoordinator; user: FosterCoordinator }
   | { role: CognitoRole.Owner; user: Owner };
+
+/**
+ * Machine-readable codes in /auth/me error responses, so the frontend can tell
+ * a blocked account apart from other 403s (e.g. a user with no app role).
+ */
+export enum AuthErrorCode {
+  ACCOUNT_PENDING = 'ACCOUNT_PENDING',
+}

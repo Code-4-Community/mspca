@@ -1,3 +1,4 @@
+import type { AccountBlockReason } from './accountStatus';
 /** The names of errors from Amplify's signIn that get their own message. */
 enum SignInErrorName {
   NOT_AUTHORIZED = 'NotAuthorizedException',
@@ -26,7 +27,12 @@ const SIGN_IN_ERROR_MESSAGES: Record<SignInErrorName, string> = {
 
 export const INACTIVE_ACCOUNT_MESSAGE =
   'Your account is inactive. Please contact an MSPCA staff member.';
-
+export const PENDING_APPROVAL_MESSAGE =
+  'Please allow 3-5 days for an MSPCA staff member to approve your account';
+export const BLOCKED_ACCOUNT_MESSAGES: Record<AccountBlockReason, string> = {
+  inactive: INACTIVE_ACCOUNT_MESSAGE,
+  pending: PENDING_APPROVAL_MESSAGE,
+};
 export const DEFAULT_SIGN_IN_ERROR_MESSAGE =
   'Something went wrong. Please try again';
 

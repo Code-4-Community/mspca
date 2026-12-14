@@ -15,7 +15,8 @@ import { VolunteersService } from '../volunteers/volunteers.service';
 import { StaffService } from '../staff/staff.service';
 import { CoordinatorsService } from '../coordinators/coordinators.service';
 import { OwnersService } from '../owners/owners.service';
-import { AuthenticatedUser } from './auth.types';
+import { AuthenticatedUser, AuthErrorCode } from './auth.types';
+import { VolunteerStatus } from '../volunteers/volunteers.types';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -43,6 +44,7 @@ export class AuthController {
    * @throws {UnauthorizedException} If no verified user is attached to the request.
    * @throws {ForbiddenException} If the user is in none of the app's groups.
    * @throws {NotFoundException} If no record matches the user's Cognito sub.
+   * @throws {ForbiddenException} With code ACCOUNT_PENDING if the user is a volunteer awaiting approval.
    */
   @Get('me')
   @ApiOperation({
@@ -58,7 +60,8 @@ export class AuthController {
   })
   @ApiResponse({
     status: HttpStatus.FORBIDDEN,
-    description: "The user is not in any of the app's groups",
+    description:
+      "The user is not in any of the app's groups, or is a volunteer awaiting approval (code ACCOUNT_PENDING)",
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
@@ -86,13 +89,23 @@ export class AuthController {
     // CognitoRole lists roles from least to most privileged, so the first
     // match is the user's least privileged role.
     switch (appRoles[0]) {
-      case CognitoRole.FosterVolunteer:
-        return {
-          role: CognitoRole.FosterVolunteer,
-          user: await this.volunteersService.findByCognitoSubOrFail(
-            payload.sub,
-          ),
-        };
+      case CognitoRole.FosterVolunteer: {
+        const volunteer = await this.volunteersService.findByCognitoSubOrFail(
+          payload.sub,
+        );
+        // Pending volunteers have confirmed their email but haven't been
+        // approved by a coordinator yet, so they can't use the app. Only this
+        // endpoint checks;
+        if (volunteer.status === VolunteerStatus.PENDING) {
+          throw new ForbiddenException({
+            statusCode: HttpStatus.FORBIDDEN,
+            error: 'Forbidden',
+            message: 'Volunteer account is pending approval',
+            code: AuthErrorCode.ACCOUNT_PENDING,
+          });
+        }
+        return { role: CognitoRole.FosterVolunteer, user: volunteer };
+      }
       case CognitoRole.Staff:
         return {
           role: CognitoRole.Staff,
