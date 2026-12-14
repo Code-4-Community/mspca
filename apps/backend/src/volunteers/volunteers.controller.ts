@@ -26,6 +26,8 @@ import { ConfirmVolunteerDto } from './dtos/confirm-volunteer.dto';
 import { UpdateHomebaseDto } from './dtos/update-homebase.dto';
 import { Public } from '../aws/cognito/cognito.decorator';
 import { VolunteerWithoutPrivateFields } from './dtos/volunteer-without-private-fields.dto';
+import { minutes } from '@nestjs/throttler';
+import { RateLimit } from '../rate-limit/rate-limit.decorators';
 
 @ApiTags('Volunteers')
 @Controller('volunteers')
@@ -37,6 +39,7 @@ export class VolunteersController {
 
   @Post()
   @Public()
+  @RateLimit({ limit: 3, ttl: minutes(10) })
   @ApiOperation({ summary: 'Create a foster volunteer account' })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -59,6 +62,10 @@ export class VolunteersController {
       'The Cognito user could not be created; or the volunteer could not be saved and the Cognito user was deleted; ' +
       'or the save and the Cognito cleanup both failed (the orphaned Cognito user is logged)',
   })
+  @ApiResponse({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    description: 'Too many sign-up attempts from this IP; try again later',
+  })
   async create(
     @Body() dto: CreateVolunteerDto,
   ): Promise<VolunteerWithoutPrivateFields> {
@@ -67,6 +74,7 @@ export class VolunteersController {
 
   @Post('/confirm')
   @Public()
+  @RateLimit({ limit: 5, ttl: minutes(10) })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: "Confirm a foster volunteer's email with their verification code",
@@ -168,12 +176,12 @@ export class VolunteersController {
     return this.volunteersService.findByIdOrFail(volunteerId);
   }
 
-  // TODO: restrict to coordinators once role guarding is added
+  // TODO: restrict to coordinators and staff once role guarding is added
   @Patch('/:volunteerId/coordinator-update-profile')
   @ApiOperation({
-    summary: "Update a volunteer's profile as a coordinator",
+    summary: "Update a volunteer's profile as a coordinator or staff member",
     description:
-      'Accepts every field a volunteer can edit, plus coordinator-only fields. Returns the full volunteer, including all fields hidden to them.',
+      'Accepts every field a volunteer can edit, plus coordinator-only fields. Returns the full volunteer, including all fields hidden to them. Staff members can also use this endpoint (role guards will be added later).',
   })
   @ApiParam({
     name: 'volunteerId',
@@ -187,7 +195,8 @@ export class VolunteersController {
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
-    description: 'Invalid ID or invalid field',
+    description:
+      'Invalid ID, invalid field, no fields provided, or childrenAges does not match hasChildren',
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
@@ -215,6 +224,15 @@ export class VolunteersController {
     status: HttpStatus.OK,
     description: 'The volunteer was updated',
     type: VolunteerWithoutPrivateFields,
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'Invalid ID, invalid field, no fields provided, or childrenAges does not match hasChildren',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'The volunteer does not exist',
   })
   async updateVolunteerById(
     @Param('volunteerId', ParseIntPipe) volunteerId: number,
