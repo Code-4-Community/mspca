@@ -4,23 +4,35 @@ import { useAuthenticator } from '@aws-amplify/ui-react';
 import apiClient from '@api/apiClient';
 import type { AuthenticatedUser } from '../types';
 import { isAuthEnabled } from './auth.config';
+import {
+  type AccountBlockReason,
+  isAccountInactive,
+  isPendingApprovalError,
+} from './accountStatus';
 
 type UserContextValue = {
   /** The signed-in user and their role, or null if no one is signed in. */
   currentUser: AuthenticatedUser | null;
   /** True while we're still finding out who is signed in. */
   loading: boolean;
+  /** Why Cognito signed someone in but the app won't let them in, if it won't. */
+  blockedReason: AccountBlockReason | null;
 };
 
 /** Where the GET /api/auth/me request for the signed-in user is at. */
 type FetchState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'done'; user: AuthenticatedUser | null };
+  | {
+      status: 'done';
+      user: AuthenticatedUser | null;
+      blockedReason: AccountBlockReason | null;
+    };
 
 const UserContext = createContext<UserContextValue>({
   currentUser: null,
   loading: false,
+  blockedReason: null,
 });
 
 /**
@@ -50,13 +62,32 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
     const loadCurrentUser = async () => {
       try {
         const user = await apiClient.getMe();
-        if (!cancelled) setFetchState({ status: 'done', user });
-      } catch (error) {
-        if (!cancelled) {
-          // TODO: replace with an error toast once we have one.
-          console.error('Failed to load the signed-in user', error);
-          setFetchState({ status: 'done', user: null });
+        if (cancelled) return;
+        // Cognito still lets inactive users sign in, since deactivating only
+        // changes their status in the database, so they're stopped here.
+        if (isAccountInactive(user)) {
+          setFetchState({
+            status: 'done',
+            user: null,
+            blockedReason: 'inactive',
+          });
+        } else {
+          setFetchState({ status: 'done', user, blockedReason: null });
         }
+      } catch (error) {
+        if (cancelled) return;
+        // The backend refuses volunteers who are still awaiting approval.
+        if (isPendingApprovalError(error)) {
+          setFetchState({
+            status: 'done',
+            user: null,
+            blockedReason: 'pending',
+          });
+          return;
+        }
+        // TODO: replace with an error toast once we have one.
+        console.error('Failed to load the signed-in user', error);
+        setFetchState({ status: 'done', user: null, blockedReason: null });
       }
     };
 
@@ -75,6 +106,7 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
   const state: FetchState =
     authStatus === 'authenticated' ? fetchState : { status: 'idle' };
 
+  const blockedReason = state.status === 'done' ? state.blockedReason : null;
   const currentUser = state.status === 'done' ? state.user : null;
   const loading = authStatus === 'configuring' || state.status === 'loading';
 
@@ -82,7 +114,7 @@ const SignedInUserProvider: React.FC<{ children: React.ReactNode }> = ({
   // this Provider and gives it to every component below that reads
   // UserContext (through useCurrentUser), re-rendering them when it changes.
   return (
-    <UserContext.Provider value={{ currentUser, loading }}>
+    <UserContext.Provider value={{ currentUser, loading, blockedReason }}>
       {children}
     </UserContext.Provider>
   );
@@ -99,7 +131,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   if (!isAuthEnabled()) {
     return (
-      <UserContext.Provider value={{ currentUser: null, loading: false }}>
+      <UserContext.Provider
+        value={{ currentUser: null, loading: false, blockedReason: null }}
+      >
         {children}
       </UserContext.Provider>
     );

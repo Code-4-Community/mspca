@@ -1,4 +1,4 @@
-import { UserRole, type AuthenticatedUser } from '../types';
+import { Staff, UserRole, type AuthenticatedUser } from '../types';
 import { getUserId } from './user';
 
 describe('getUserId', () => {
@@ -27,5 +27,11 @@ describe('getUserId', () => {
     } as AuthenticatedUser;
 
     expect(getUserId(currentUser)).toBe(9);
+  });
+
+  it('returns the staffId for a Staff user', () => {
+    expect(
+      getUserId({ role: UserRole.STAFF, user: { staffId: 4 } as Staff }),
+    ).toBe(4);
   });
 });

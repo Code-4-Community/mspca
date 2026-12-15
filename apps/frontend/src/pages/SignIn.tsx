@@ -1,22 +1,27 @@
-import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import {
-  Box,
-  Button,
-  Field,
-  Flex,
-  Heading,
-  Input,
-  InputGroup,
-  Stack,
-  Text,
-} from '@chakra-ui/react';
-import { Mail } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Checkbox, Field, Flex, Stack, Text } from '@chakra-ui/react';
+import { LockKeyhole, Mail } from 'lucide-react';
 import { useAuthenticator } from '@aws-amplify/ui-react';
 import { signIn, signOut } from 'aws-amplify/auth';
 
 import { useCurrentUser } from '../auth/userContext';
-import { getSignInErrorMessage } from '../auth/signInErrors';
+import {
+  BLOCKED_ACCOUNT_MESSAGES,
+  DEFAULT_SIGN_IN_ERROR_MESSAGE,
+  getSignInErrorMessage,
+  isUserNotConfirmedError,
+} from '../auth/signInErrors';
+import AuthLayout from '../components/auth/AuthLayout';
+import {
+  AuthErrorText,
+  AuthHeader,
+  AuthInput,
+  AuthLink,
+  PrimaryButton,
+  SecondaryButton,
+} from '../components/auth/AuthElements';
+import { ROUTES } from '../routes';
 
 /**
  * Email and password sign-in, built from the Lo-Fi. Remember me, forgot
@@ -24,13 +29,31 @@ import { getSignInErrorMessage } from '../auth/signInErrors';
  */
 const SignIn: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { authStatus } = useAuthenticator((context) => [context.authStatus]);
-  const { currentUser, loading } = useCurrentUser();
-
-  const [email, setEmail] = useState('');
+  const { currentUser, loading, blockedReason } = useCurrentUser();
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const locationState = location.state as {
+    from?: string;
+    email?: string;
+    notice?: string;
+  } | null;
+
+  const [email, setEmail] = useState(locationState?.email ?? '');
+  // A blocked user (inactive, or awaiting approval) got past Cognito but not
+  // /api/auth/me, so sign them out. While they're still signed in, the message
+  // comes straight from blockedReason (see shownError below). Signing out
+  // resets it, so the message is copied into error state once sign-out
+  // settles, keeping it on screen afterwards.
+  useEffect(() => {
+    if (!blockedReason) return;
+    const message = BLOCKED_ACCOUNT_MESSAGES[blockedReason];
+    signOut()
+      .catch((err) => console.error('Failed to sign out', err))
+      .finally(() => setError(message));
+  }, [blockedReason]);
 
   // Once the user is loaded, go back to the page they were trying to reach.
   if (currentUser) {
@@ -41,8 +64,14 @@ const SignIn: React.FC = () => {
   // Cognito accepted the sign-in, but /api/auth/me couldn't load the user
   // (e.g. they have no role, or no matching record).
   const accountMissing =
-    authStatus === 'authenticated' && !loading && currentUser === null;
+    authStatus === 'authenticated' &&
+    !loading &&
+    currentUser === null &&
+    blockedReason === null;
   const checkingAccount = authStatus === 'authenticated' && loading;
+  const shownError = blockedReason
+    ? BLOCKED_ACCOUNT_MESSAGES[blockedReason]
+    : error;
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     // Stops the browser from reloading the page, its default for forms.
@@ -50,10 +79,37 @@ const SignIn: React.FC = () => {
     setError(null);
     setSubmitting(true);
 
+    const trimmedEmail = email.trim();
+    const from = (location.state as { from?: string } | null)?.from;
+
+    // Unconfirmed users verify their email first, then come back to sign in.
+    const goToConfirmEmail = () =>
+      navigate(ROUTES.CONFIRM_EMAIL, { state: { email: trimmedEmail, from } });
+
     try {
-      // TODO: handle signIn's nextStep (e.g. email verification) in a future ticket.
-      await signIn({ username: email.trim(), password });
+      const { nextStep } = await signIn({ username: trimmedEmail, password });
+
+      switch (nextStep.signInStep) {
+        case 'DONE':
+          // authStatus changes, the user context loads /api/auth/me, and the
+          // redirect at the top of this component takes over.
+          break;
+        case 'CONFIRM_SIGN_UP':
+          goToConfirmEmail();
+          break;
+        case 'RESET_PASSWORD':
+          navigate(ROUTES.RESET_PASSWORD, { state: { email: trimmedEmail } });
+          break;
+        default:
+          // Other steps (e.g. MFA, or a new password required for
+          // admin-created users) aren't supported yet.
+          setError(DEFAULT_SIGN_IN_ERROR_MESSAGE);
+      }
     } catch (err) {
+      if (isUserNotConfirmedError(err)) {
+        goToConfirmEmail();
+        return;
+      }
       setError(getSignInErrorMessage(err));
     } finally {
       setSubmitting(false);
@@ -70,119 +126,111 @@ const SignIn: React.FC = () => {
   };
 
   return (
-    <Flex
-      minH="100vh"
-      bg={{ base: 'gray.200', lg: 'gray.0' }}
-      p={{ base: '8', lg: '16' }}
-      gap="87px"
-      justify={{ base: 'center', lg: 'flex-start' }}
-      align={{ base: 'center', lg: 'stretch' }}
-    >
-      <Box
-        alignSelf="center"
-        w={{ base: 'full', lg: '517px' }}
-        flexShrink={0}
-        minH={{ base: '452px', lg: '589px' }}
-        bg="gray.50"
-        borderRadius="3xl"
-        boxShadow="card"
-        px={{ base: '9', lg: '14' }}
-        py={{ base: '12', lg: '20' }}
-      >
-        <Stack gap="9">
-          <Stack gap="2">
-            <Heading as="h1" textStyle="h4" fontWeight="bold">
-              Sign in
-            </Heading>
-            <Text textStyle="body-sm" color="fg.muted">
-              Enter your email and password to bring home an animal in need
-            </Text>
+    <AuthLayout>
+      <Stack gap="12">
+        <AuthHeader
+          title="Sign in"
+          description="Enter your email and password to bring home an animal in need"
+        />
+
+        {accountMissing ? (
+          <Stack gap="4">
+            <AuthErrorText>
+              An error signing you in has occurred, please contact an MSPCA
+              staff member.
+            </AuthErrorText>
+            <SecondaryButton onClick={handleSignOut}>Sign out</SecondaryButton>
           </Stack>
-
-          {accountMissing ? (
-            <Stack gap="4">
-              <Text role="alert" color="fg.error">
-                An error signing you in has occurred, please contact an MSPCA
-                staff member.
-              </Text>
-              <Button variant="outline" onClick={handleSignOut}>
-                Sign out
-              </Button>
-            </Stack>
-          ) : (
-            <form onSubmit={handleSubmit}>
+        ) : (
+          <form onSubmit={handleSubmit} noValidate>
+            <Stack gap="12">
               <Stack gap="4">
-                <Field.Root invalid={error !== null}>
-                  <InputGroup
-                    startElement={
-                      <Mail size={16} strokeWidth={1.5} aria-hidden />
-                    }
-                  >
-                    <Input
-                      size="sm"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="Email"
-                      aria-label="Email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                    />
-                  </InputGroup>
-                </Field.Root>
+                <Stack gap="2">
+                  {shownError ? (
+                    <AuthErrorText>{shownError}</AuthErrorText>
+                  ) : (
+                    locationState?.notice && (
+                      <Text
+                        role="status"
+                        textStyle="xs"
+                        fontWeight="medium"
+                        color="fg.success"
+                      >
+                        {locationState.notice}
+                      </Text>
+                    )
+                  )}
+                  <Stack gap="4">
+                    <Field.Root invalid={shownError !== null}>
+                      <AuthInput
+                        icon={<Mail size={16} strokeWidth={1.5} aria-hidden />}
+                        type="email"
+                        autoComplete="email"
+                        placeholder="Email"
+                        aria-label="Email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                      />
+                    </Field.Root>
+                    <Field.Root invalid={shownError !== null}>
+                      <AuthInput
+                        icon={
+                          <LockKeyhole
+                            size={16}
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
+                        }
+                        type="password"
+                        autoComplete="current-password"
+                        placeholder="Password"
+                        aria-label="Password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                      />
+                    </Field.Root>
+                  </Stack>
+                </Stack>
 
-                <Field.Root invalid={error !== null}>
-                  {/* The Lo-Fi uses the envelope icon for the password too. */}
-                  <InputGroup
-                    startElement={
-                      <Mail size={16} strokeWidth={1.5} aria-hidden />
-                    }
-                  >
-                    <Input
-                      size="sm"
-                      type="password"
-                      autoComplete="current-password"
-                      placeholder="Password"
-                      aria-label="Password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
+                <Flex justify="space-between" align="center">
+                  {/* TODO: remember me isn't wired up yet; Amplify needs device tracking for it. */}
+                  <Checkbox.Root size="sm">
+                    <Checkbox.HiddenInput />
+                    <Checkbox.Control
+                      bg="gray.0"
+                      borderColor="gray.200"
+                      borderRadius="2px"
+                      _checked={{ bg: 'blue.blue3', borderColor: 'blue.blue3' }}
                     />
-                  </InputGroup>
-                  <Field.ErrorText>{error}</Field.ErrorText>
-                </Field.Root>
+                    <Checkbox.Label
+                      textStyle="xs"
+                      fontWeight="medium"
+                      color="neutrals.black"
+                    >
+                      Remember me
+                    </Checkbox.Label>
+                  </Checkbox.Root>
+                  <AuthLink to={ROUTES.RESET_PASSWORD}>
+                    Forgot password
+                  </AuthLink>
+                </Flex>
               </Stack>
 
-              {/* TODO: implement remember me and forgot password. */}
-              <Flex justify="space-between" mt="3">
-                <Text textStyle="xs" fontWeight="medium">
-                  Remember me
-                </Text>
-                <Text textStyle="xs" fontWeight="medium">
-                  Forgot password
-                </Text>
-              </Flex>
-
-              <Stack gap="4" mt="9">
-                <Button type="submit" loading={submitting || checkingAccount}>
+              <Stack gap="4">
+                <PrimaryButton
+                  type="submit"
+                  loading={submitting || checkingAccount}
+                >
                   Log in
-                </Button>
+                </PrimaryButton>
                 {/* TODO: link to the create account flow. */}
-                <Button type="button" variant="outline">
-                  Create Account
-                </Button>
+                <SecondaryButton type="button">Create Account</SecondaryButton>
               </Stack>
-            </form>
-          )}
-        </Stack>
-      </Box>
-
-      {/* Placeholder from the Lo-Fi; desktop only. */}
-      <Box
-        display={{ base: 'none', lg: 'block' }}
-        flex="1"
-        bg="gray.200"
-        borderRadius="3xl"
-      />
-    </Flex>
+            </Stack>
+          </form>
+        )}
+      </Stack>
+    </AuthLayout>
   );
 };
 
