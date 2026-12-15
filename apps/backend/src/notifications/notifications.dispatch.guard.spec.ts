@@ -1,4 +1,6 @@
 import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
   DISPATCH_SECRET_HEADER,
   NotificationsDispatchGuard,
@@ -52,6 +54,17 @@ describe('NotificationsDispatchGuard', () => {
   it('rejects a request with no secret header', () => {
     expect(() => guard.canActivate(contextWith({}))).toThrow(
       new UnauthorizedException(`Missing ${DISPATCH_SECRET_HEADER} header`),
+    );
+  });
+
+  it('uses the same header name as the dispatch Lambda', () => {
+    const lambda = readFileSync(
+      join(__dirname, '../aws/scheduler/lambda/notif/index.mjs'),
+      'utf8',
+    );
+
+    expect(lambda).toContain(
+      `const DISPATCH_SECRET_HEADER = '${DISPATCH_SECRET_HEADER}';`,
     );
   });
 });

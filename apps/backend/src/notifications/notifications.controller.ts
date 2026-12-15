@@ -14,6 +14,7 @@ import {
 } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { CreateBulkNotificationDto } from './dtos/create-bulk-notification.dto';
+import { SendBulkNotificationDto } from './dtos/send-bulk-notification.dto';
 import { NotificationsDispatchGuard } from './notifications.dispatch.guard';
 import { Public } from '../aws/cognito/cognito.decorator';
 
@@ -71,7 +72,7 @@ export class NotificationsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiExcludeEndpoint()
   async dispatchNotification(
-    @Body() body: CreateBulkNotificationDto,
+    @Body() body: SendBulkNotificationDto,
   ): Promise<void> {
     return this.notificationsService.sendNow(body);
   }

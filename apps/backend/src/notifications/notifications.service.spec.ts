@@ -156,9 +156,6 @@ describe('NotificationsService', () => {
     });
 
     it('sends the later batches when an earlier one fails and logs the failures', async () => {
-      const errorSpy = jest
-        .spyOn(service['logger'], 'error')
-        .mockImplementation(() => undefined);
       const warnSpy = jest
         .spyOn(service['logger'], 'warn')
         .mockImplementation(() => undefined);
@@ -173,13 +170,14 @@ describe('NotificationsService', () => {
       await expect(service.sendNow(dto)).resolves.toBeUndefined();
 
       expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-      expect(errorSpy).toHaveBeenCalledWith(
+      expect(warnSpy).toHaveBeenCalledTimes(2);
+      expect(warnSpy).toHaveBeenNthCalledWith(
+        1,
         'Bulk notification failed for 49 recipient(s)',
         sesError,
       );
-      expect(warnSpy).toHaveBeenCalledTimes(1);
-      expect(warnSpy).toHaveBeenCalledWith(
+      expect(warnSpy).toHaveBeenNthCalledWith(
+        2,
         'Bulk notification partially sent: 49 of 98 recipient(s) not emailed',
       );
     });

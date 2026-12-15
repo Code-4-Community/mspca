@@ -8,12 +8,19 @@ import {
 import { timingSafeEqual } from 'crypto';
 import { Request } from 'express';
 
+/**
+ * The dispatch Lambda puts its shared secret in this header when it calls
+ * POST /notifications/send-scheduled.
+ *
+ * Must match DISPATCH_SECRET_HEADER in lambda/notif/index.mjs, so keep the two in sync.
+ */
 export const DISPATCH_SECRET_HEADER = 'x-notifications-dispatch-secret';
 
 /**
- * Guards the dispatch route so only the scheduled-notification Lambda can send.
+ * Lets a request through only when it carries the matching NOTIFICATIONS_DISPATCH_SECRET.
  *
- * The Lambda has no Cognito account, so it identifies itself with a shared secret
+ * Only a Lambda with the matching secret can call an endpoint this guard is on.
+ * Lambdas have no Cognito account, so they identify themselves with the shared secret
  * instead.
  */
 @Injectable()

@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { EmailsService } from '../aws/ses/email.service';
 import { VolunteersService } from '../volunteers/volunteers.service';
 import { CreateBulkNotificationDto } from './dtos/create-bulk-notification.dto';
+import { SendBulkNotificationDto } from './dtos/send-bulk-notification.dto';
 import { SchedulerService } from '../aws/scheduler/scheduler.service';
 
 /**
@@ -96,7 +97,7 @@ export class NotificationsService {
    * @param content - The subject, HTML body, and foster type filters.
    * @throws {InternalServerErrorException} If every batch fails to send.
    */
-  async sendNow(content: CreateBulkNotificationDto): Promise<void> {
+  async sendNow(content: SendBulkNotificationDto): Promise<void> {
     // TODO: adjust once notification filters are confirmed with client - will likely be more complex
     const volunteers = await this.volunteersService.findActiveByFosterTypes(
       content.filters,
@@ -125,7 +126,7 @@ export class NotificationsService {
         });
       } catch (err) {
         failed += batch.length;
-        this.logger.error(
+        this.logger.warn(
           `Bulk notification failed for ${batch.length} recipient(s)`,
           err,
         );
