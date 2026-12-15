@@ -74,6 +74,91 @@ export interface Match {
   deniedReason: string | null;
 }
 
+export interface CreateCoordinatorBody {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  password: string;
+  homebase: Homebase;
+}
+
+export interface CreateVolunteerBody {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  password: string;
+  address: string;
+  city: string;
+  zipcode: string;
+  homebase: Homebase;
+  livelyNeighborhood: boolean;
+  hasSeparateFosterRoom: boolean;
+  hasChildren: boolean;
+  childrenAges: number[];
+  pets: PetBody[];
+  notes: string | null;
+  fosterType: FosterType[];
+}
+
+// A pet already living in a volunteer's home.
+export interface PetBody {
+  species: FosterType;
+  breed: string;
+  ageYear: number;
+  ageMonth: number;
+}
+
+// Must match the backend's StaffType values.
+export enum StaffType {
+  HOSPITAL = 'Hospital',
+  SHELTER = 'Shelter',
+}
+
+export interface CreateStaffBody {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  password: string;
+  address: string;
+  city: string;
+  zipcode: string;
+  homebase: Homebase;
+  notes: string | null;
+  staffType: StaffType;
+}
+
+export interface Staff {
+  staffId: number;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  secondaryPhone: string | null;
+  email: string;
+  address: string;
+  city: string;
+  zipcode: string;
+  homebase: Homebase;
+  notes: string | null;
+  mostRecentWaiverSigned: boolean;
+  staffType: StaffType;
+  active: boolean;
+  cognitoSub: string;
+  assignedCoordinators?: Coordinator[];
+}
+
+// Body for every confirm endpoint (volunteers, coordinators, staff): the email
+// the account was created with and the six-digit code Cognito emailed.
+export interface ConfirmSignUpBody {
+  email: string;
+  code: string;
+}
+
 export interface Coordinator {
   coordinatorId: number;
   firstName: string;
