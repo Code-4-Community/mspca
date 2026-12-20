@@ -7,9 +7,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { FosterCoordinator } from './coordinators.entity';
 import { FosterVolunteer } from '../volunteers/volunteers.entity';
+import { FosterStaff } from '../staff/staff.entity';
 import { Homebase } from '../types';
 import { CreateCoordinatorDto } from './dtos/create-coordinator.dto';
 import { ConfirmCoordinatorDto } from './dtos/confirm-coordinator.dto';
@@ -170,25 +171,129 @@ export class CoordinatorsService {
   }
 
   /**
+   * Fetches coordinators by their IDs, requiring that every one exists and is
+   * active. Homebase does not matter.
+   *
+   * @param ids - The IDs of the coordinators to retrieve.
+   * @param manager - Optional transaction manager for locking coordinators during updates.
+   * @returns The active coordinators, ordered by ID.
+   * @throws {NotFoundException} If any ID does not match a coordinator.
+   * @throws {BadRequestException} If any coordinator is inactive.
+   */
+  async findActiveByIdsOrFail(
+    ids: number[],
+    manager?: EntityManager,
+  ): Promise<FosterCoordinator[]> {
+    const coordinators = await this.findByIdsOrFail(ids, manager);
+
+    const inactive = coordinators
+      .filter((c) => !c.active)
+      .map((c) => c.coordinatorId);
+
+    if (inactive.length > 0) {
+      throw new BadRequestException(
+        `Coordinators with IDs are not active: ${inactive.join(', ')}`,
+      );
+    }
+
+    return coordinators;
+  }
+
+  /**
+   * Fetches coordinators by their IDs, regardless of their active status.
+   *
+   * @param ids - The IDs of the coordinators to retrieve.
+   * @param manager - Optional transaction manager for locking coordinators during updates.
+   * @returns The coordinators, ordered by ID.
+   * @throws {NotFoundException} If any ID does not match a coordinator.
+   */
+  async findByIdsOrFail(
+    ids: number[],
+    manager?: EntityManager,
+  ): Promise<FosterCoordinator[]> {
+    const coordinators = manager
+      ? await manager
+          .createQueryBuilder(FosterCoordinator, 'coordinator')
+          .where('coordinator.coordinatorId IN (:...ids)', { ids })
+          .orderBy('coordinator.coordinatorId', 'ASC')
+          .setLock('pessimistic_write')
+          .getMany()
+      : await this.repo.find({
+          where: { coordinatorId: In(ids) },
+          order: { coordinatorId: 'ASC' },
+        });
+
+    const foundIds = new Set(
+      coordinators.map((coordinator) => coordinator.coordinatorId),
+    );
+    const missing = ids.filter((id) => !foundIds.has(id));
+
+    if (missing.length > 0) {
+      throw new NotFoundException(
+        `Coordinators with IDs not found: ${missing.join(', ')}`,
+      );
+    }
+
+    return coordinators;
+  }
+
+  /**
    * Deactivates an active coordinator.
    *
    * @param id - The ID of the coordinator to deactivate.
    * @returns The updated coordinator.
    * @throws {NotFoundException} If the coordinator does not exist.
    * @throws {BadRequestException} If the coordinator is already inactive.
+   * @throws {ConflictException} If active staff members are still assigned to the coordinator.
    */
   async deactivate(id: number): Promise<FosterCoordinator> {
-    const coordinator = await this.findByIdOrFail(id);
+    return this.repo.manager.transaction(async (manager) => {
+      const coordinator = await manager.findOne(FosterCoordinator, {
+        where: { coordinatorId: id },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (!coordinator.active) {
-      throw new BadRequestException(
-        `Coordinator with ID ${id} is already inactive`,
+      if (!coordinator) {
+        throw new NotFoundException(`Coordinator with ID ${id} not found`);
+      }
+
+      if (!coordinator.active) {
+        throw new BadRequestException(
+          `Coordinator with ID ${id} is already inactive`,
+        );
+      }
+
+      const activeStaffCount = await manager
+        .createQueryBuilder(FosterStaff, 'staff')
+        .innerJoin('staff.assignedCoordinators', 'coordinator')
+        .where('staff.active = :active', { active: true })
+        .andWhere('coordinator.coordinatorId = :coordinatorId', {
+          coordinatorId: id,
+        })
+        .getCount();
+
+      if (activeStaffCount > 0) {
+        throw new ConflictException(
+          `Coordinator with ID ${id} still has active staff assignments`,
+        );
+      }
+
+      const coordinatorWithVolunteers = await manager.findOne(
+        FosterCoordinator,
+        {
+          where: { coordinatorId: id },
+          relations: ['assignedVolunteers'],
+        },
       );
-    }
 
-    coordinator.active = false;
+      if (!coordinatorWithVolunteers) {
+        throw new NotFoundException(`Coordinator with ID ${id} not found`);
+      }
 
-    return this.repo.save(coordinator);
+      coordinatorWithVolunteers.active = false;
+
+      return manager.save(coordinatorWithVolunteers);
+    });
   }
 
   /**

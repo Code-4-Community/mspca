@@ -10,6 +10,9 @@ describe('validateId', () => {
     expect(() => validateId(0, 'User')).toThrow(
       new BadRequestException('Invalid User ID'),
     );
+    expect(() => validateId(-1, 'User')).toThrow(
+      new BadRequestException('Invalid User ID'),
+    );
   });
 
   it('should throw BadRequestException for a non-integer ID', () => {

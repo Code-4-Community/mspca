@@ -13,6 +13,7 @@ import { StaffService } from './staff.service';
 import { FosterStaff } from './staff.entity';
 import { CreateStaffDto } from './dtos/create-staff.dto';
 import { ConfirmStaffDto } from './dtos/confirm-staff.dto';
+import { UpdateAssignedCoordinatorsDto } from './dtos/update-assigned-coordinators.dto';
 import { Public } from '../aws/cognito/cognito.decorator';
 import { validateId } from '../utils/validation.utils';
 
@@ -133,5 +134,40 @@ export class StaffController {
   async activate(@Param('id', ParseIntPipe) id: number): Promise<FosterStaff> {
     validateId(id, 'Staff member');
     return this.staffService.activate(id);
+  }
+
+  @Patch('/:id/coordinators')
+  @ApiOperation({
+    summary: 'Update the foster coordinators assigned to a staff member',
+    description:
+      'Adds and/or removes coordinators assigned to an active staff member. Added coordinators must exist and be active; removed coordinators must currently be assigned. Emails active removed coordinators and added coordinators. At least one of added or removed must be sent.',
+  })
+  @ApiParam({
+    name: 'id',
+    type: Number,
+    description: 'Staff member ID',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description:
+      'The assigned coordinators of this staff member were updated and the coordinators were notified',
+    type: FosterStaff,
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'Invalid staff member ID or body, the staff member or an added coordinator is inactive, an added coordinator is already assigned, an ID is both added and removed, or a removed coordinator was not assigned',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description:
+      'The staff member or an added or removed coordinator does not exist',
+  })
+  async updateAssignedCoordinators(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateAssignedCoordinatorsDto,
+  ): Promise<FosterStaff> {
+    validateId(id, 'Staff member');
+    return this.staffService.updateAssignedCoordinators(id, dto);
   }
 }
