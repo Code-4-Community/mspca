@@ -445,6 +445,40 @@ describe('CoordinatorsService', () => {
     });
   });
 
+  describe('findByIdsOrFail', () => {
+    it('returns coordinators regardless of active status', async () => {
+      const coordinators = [
+        { coordinatorId: 2, active: false },
+        { coordinatorId: 5, active: true },
+      ] as FosterCoordinator[];
+      repo.find.mockResolvedValue(coordinators);
+
+      const result = await service.findByIdsOrFail([5, 2]);
+
+      expect(result).toEqual(coordinators);
+      expect(repo.find).toHaveBeenCalledTimes(1);
+      expect(repo.find).toHaveBeenCalledWith({
+        where: { coordinatorId: In([5, 2]) },
+        order: { coordinatorId: 'ASC' },
+      });
+    });
+
+    it('throws NotFoundException listing missing IDs', async () => {
+      repo.find.mockResolvedValue([
+        { coordinatorId: 2, active: false },
+      ] as FosterCoordinator[]);
+
+      await expect(service.findByIdsOrFail([2, 4, 9])).rejects.toThrow(
+        new NotFoundException('Coordinators with IDs not found: 4, 9'),
+      );
+      expect(repo.find).toHaveBeenCalledTimes(1);
+      expect(repo.find).toHaveBeenCalledWith({
+        where: { coordinatorId: In([2, 4, 9]) },
+        order: { coordinatorId: 'ASC' },
+      });
+    });
+  });
+
   describe('deactivate', () => {
     it('deactivates an active coordinator', async () => {
       repo.findOne.mockResolvedValue({ ...coordinator });

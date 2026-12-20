@@ -17,7 +17,10 @@ import { CoordinatorsService } from '../coordinators/coordinators.service';
 import { EmailsService } from '../aws/ses/email.service';
 import { SendEmailDTO } from '../aws/ses/sendEmail.dto';
 import { coordinatorGainedStaffEmail } from '../coordinators/emails/coordinatorGainedStaff';
-import { staffAssignedCoordinatorsEmail } from './emails/staffAssignedCoordinators';
+import { coordinatorLostStaffEmail } from '../coordinators/emails/coordinatorLostStaff';
+import { FosterCoordinator } from '../coordinators/coordinators.entity';
+import { EmailContent } from '../utils/emails.utils';
+import { UpdateAssignedCoordinatorsDto } from './dtos/update-assigned-coordinators.dto';
 
 @Injectable()
 export class StaffService {
@@ -213,38 +216,52 @@ export class StaffService {
   }
 
   /**
-   * Assigns a foster coordinator to a staff member and emails both the newly
-   * assigned coordinator and the staff member.
+   * Adds and removes foster coordinators assigned to a staff member, then emails
+   * the removed coordinators and the added coordinators.
    *
-   * A staff member usually has one coordinator. More than one is only expected
-   * while their coordinator is being changed and the original one has not been
-   * deactivated yet. The new coordinator is added to the existing list, not
-   * replaced. Homebase does not matter. The emails are best-effort: a failed
-   * send is logged rather than failing the request, since the assignment is
-   * already saved, and one failed send does not stop the other.
+   * A staff member usually has one coordinator; adding and removing in one request switches coordinators.
+   * Added coordinators must exist and be active.
+   * Removed coordinators must currently be assigned, may be inactive.
+   * Only active removed coordinators are emailed.
+   * Emails are best-effort: a failed send is logged rather than failing the request, since
+   * the update is already saved, one failed send does not stop the others.
    *
    * @param id - The ID of the staff member.
-   * @param coordinatorIds - The ID of the coordinator to assign, usually just one.
-   * @returns The staff member with their updated assigned coordinator.
-   * @throws {NotFoundException} If the staff member or the coordinator does not exist.
-   * @throws {BadRequestException} If the staff member is inactive, or the coordinator is inactive or is already assigned to the staff member.
+   * @param dto - The coordinator IDs to add and/or remove.
+   * @returns The staff member with their updated assigned coordinators.
+   * @throws {NotFoundException} If staff or a referenced coordinator does not exist.
+   * @throws {BadRequestException} If the staff member is inactive, an added coordinator is inactive or already assigned, an ID is in both lists, or a removed coordinator is not assigned to the staff member.
    */
-  async assignCoordinators(
+  async updateAssignedCoordinators(
     id: number,
-    coordinatorIds: number[],
+    dto: UpdateAssignedCoordinatorsDto,
   ): Promise<FosterStaff> {
-    const [staff, coordinators] = await Promise.all([
+    const { added = [], removed = [] } = dto;
+    const [staff, addedCoordinators] = await Promise.all([
       this.findActiveOrFail(id),
-      this.coordinatorsService.findActiveByIdsOrFail(coordinatorIds),
+      added.length > 0
+        ? this.coordinatorsService.findActiveByIdsOrFail(added)
+        : Promise.resolve([]),
     ]);
+
+    const removedSet = new Set(removed);
+    const overlapping = added.filter((coordinatorId) =>
+      removedSet.has(coordinatorId),
+    );
+    if (overlapping.length > 0) {
+      throw new BadRequestException(
+        `Coordinator IDs cannot be both added and removed: ${overlapping.join(
+          ', ',
+        )}`,
+      );
+    }
 
     const assignedIds = new Set(
       staff.assignedCoordinators.map((c) => c.coordinatorId),
     );
-    const alreadyAssigned = coordinatorIds.filter((coordinatorId) =>
+    const alreadyAssigned = added.filter((coordinatorId) =>
       assignedIds.has(coordinatorId),
     );
-
     if (alreadyAssigned.length > 0) {
       throw new BadRequestException(
         `Coordinators with IDs already assigned to staff member ${id}: ${alreadyAssigned.join(
@@ -253,28 +270,42 @@ export class StaffService {
       );
     }
 
-    staff.assignedCoordinators.push(...coordinators);
+    if (removed.length > 0) {
+      await this.coordinatorsService.findByIdsOrFail(removed);
+    }
+
+    const notAssigned = removed.filter(
+      (coordinatorId) => !assignedIds.has(coordinatorId),
+    );
+    if (notAssigned.length > 0) {
+      throw new BadRequestException(
+        `Coordinators with IDs not assigned to staff member ${id}: ${notAssigned.join(
+          ', ',
+        )}`,
+      );
+    }
+
+    const removedCoordinators = staff.assignedCoordinators.filter((c) =>
+      removedSet.has(c.coordinatorId),
+    );
+    staff.assignedCoordinators = [
+      ...staff.assignedCoordinators.filter(
+        (c) => !removedSet.has(c.coordinatorId),
+      ),
+      ...addedCoordinators,
+    ];
     const saved = await this.repo.save(staff);
 
-    const logContext = `staff member: { staffId: ${id}, coordinatorIds: [${coordinatorIds.join(
-      ', ',
-    )}] }`;
-
     await Promise.all([
-      this.sendEmailOrLog(
-        {
-          toEmail: process.env.AWS_SES_SENDER_EMAIL ?? '',
-          ccEmails: coordinators.map((c) => c.email),
-          ...coordinatorGainedStaffEmail(saved),
-        },
-        logContext,
+      this.notifyCoordinators(
+        removedCoordinators.filter((c) => c.active),
+        coordinatorLostStaffEmail(saved),
+        saved,
       ),
-      this.sendEmailOrLog(
-        {
-          toEmail: saved.email,
-          ...staffAssignedCoordinatorsEmail(saved.firstName, coordinators),
-        },
-        logContext,
+      this.notifyCoordinators(
+        addedCoordinators,
+        coordinatorGainedStaffEmail(saved),
+        saved,
       ),
     ]);
 
@@ -282,21 +313,61 @@ export class StaffService {
   }
 
   /**
+   * Sends coordinator notification emails to the sender address with the
+   * coordinators cc'd in batches of 50. Sends nothing when there are no
+   * coordinators.
+   *
+   * @param coordinators - The coordinators to cc.
+   * @param email - The email's subject and body.
+   * @param staff - The staff member the email is about, for log messages.
+   * @returns A promise that resolves when the send is attempted.
+   */
+  private async notifyCoordinators(
+    coordinators: FosterCoordinator[],
+    email: EmailContent,
+    staff: FosterStaff,
+  ): Promise<void> {
+    if (coordinators.length === 0) {
+      return;
+    }
+
+    const batchSize = 50;
+    const batches = Array.from(
+      { length: Math.ceil(coordinators.length / batchSize) },
+      (_, index) =>
+        coordinators.slice(index * batchSize, (index + 1) * batchSize),
+    );
+
+    await Promise.all(
+      batches.map((batch) =>
+        this.sendEmailOrLog(
+          {
+            toEmail: process.env.AWS_SES_SENDER_EMAIL ?? '',
+            ccEmails: batch.map((coordinator) => coordinator.email),
+            ...email,
+          },
+          staff,
+        ),
+      ),
+    );
+  }
+
+  /**
    * Sends an email, logging a failed send instead of throwing.
    *
    * @param email - The email to send.
-   * @param logContext - Identifies the staff member and coordinator in the log message.
+   * @param staff - The staff member the email is about, for log messages.
    * @returns A promise that resolves when the send is attempted.
    */
   private async sendEmailOrLog(
     email: SendEmailDTO,
-    logContext: string,
+    staff: FosterStaff,
   ): Promise<void> {
     try {
       await this.emailsService.sendEmail(email);
     } catch (error) {
       this.logger.error(
-        `Failed to send "${email.subject}" email for ${logContext}`,
+        `Failed to send "${email.subject}" email for staff member: { staffId: ${staff.staffId} }`,
         error,
       );
     }

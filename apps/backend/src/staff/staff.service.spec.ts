@@ -20,13 +20,16 @@ import { CoordinatorsService } from '../coordinators/coordinators.service';
 import { FosterCoordinator } from '../coordinators/coordinators.entity';
 import { EmailsService } from '../aws/ses/email.service';
 import { coordinatorGainedStaffEmail } from '../coordinators/emails/coordinatorGainedStaff';
-import { staffAssignedCoordinatorsEmail } from './emails/staffAssignedCoordinators';
+import { coordinatorLostStaffEmail } from '../coordinators/emails/coordinatorLostStaff';
 
 describe('StaffService', () => {
   let service: StaffService;
   let repo: jest.Mocked<Repository<FosterStaff>>;
   let cognitoService: jest.Mocked<CognitoService>;
-  let coordinatorsService: { findActiveByIdsOrFail: jest.Mock };
+  let coordinatorsService: {
+    findActiveByIdsOrFail: jest.Mock;
+    findByIdsOrFail: jest.Mock;
+  };
   let emailsService: { sendEmail: jest.Mock };
   let loggerSpy: jest.SpyInstance;
 
@@ -91,7 +94,10 @@ describe('StaffService', () => {
         },
         {
           provide: CoordinatorsService,
-          useValue: { findActiveByIdsOrFail: jest.fn() },
+          useValue: {
+            findActiveByIdsOrFail: jest.fn(),
+            findByIdsOrFail: jest.fn(),
+          },
         },
         {
           provide: EmailsService,
@@ -344,10 +350,24 @@ describe('StaffService', () => {
     });
   });
 
-  describe('assignCoordinators', () => {
-    const existingCoordinator = {
+  describe('updateAssignedCoordinators', () => {
+    const senderEmail = process.env.AWS_SES_SENDER_EMAIL ?? '';
+
+    const oldCoordinator = {
       coordinatorId: 1,
-      email: 'existing@mspca.org',
+      email: 'old@mspca.org',
+      active: true,
+    } as FosterCoordinator;
+
+    const inactiveCoordinator = {
+      coordinatorId: 4,
+      email: 'inactive@mspca.org',
+      active: false,
+    } as FosterCoordinator;
+
+    const keptCoordinator = {
+      coordinatorId: 5,
+      email: 'kept@mspca.org',
       active: true,
     } as FosterCoordinator;
 
@@ -368,14 +388,318 @@ describe('StaffService', () => {
       },
     ] as FosterCoordinator[];
 
-    it('assigns the coordinators, saves, and emails them and the staff member', async () => {
-      repo.findOne.mockResolvedValue({ ...staff, assignedCoordinators: [] });
+    const manyCoordinators = Array.from(
+      { length: 51 },
+      (_, index) =>
+        ({
+          coordinatorId: index + 10,
+          email: `coordinator${index + 1}@mspca.org`,
+          active: true,
+        } as FosterCoordinator),
+    );
+
+    it('adds and removes coordinators, saves, and emails the affected coordinators', async () => {
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: [
+          oldCoordinator,
+          inactiveCoordinator,
+          keptCoordinator,
+        ],
+      });
       coordinatorsService.findActiveByIdsOrFail.mockResolvedValue(
         newCoordinators,
       );
+      coordinatorsService.findByIdsOrFail.mockResolvedValue([
+        oldCoordinator,
+        inactiveCoordinator,
+      ]);
       repo.save.mockImplementation(async (value) => value as FosterStaff);
 
-      const result = await service.assignCoordinators(1, [2, 3]);
+      const result = await service.updateAssignedCoordinators(1, {
+        added: [2, 3],
+        removed: [1, 4],
+      });
+
+      const expectedCoordinators = [keptCoordinator, ...newCoordinators];
+      expect(result.assignedCoordinators).toEqual(expectedCoordinators);
+      expect(repo.findOne).toHaveBeenCalledTimes(1);
+      expect(repo.findOne).toHaveBeenCalledWith({
+        where: { staffId: 1 },
+        relations: ['assignedCoordinators'],
+      });
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledWith([
+        2, 3,
+      ]);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledTimes(1);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledWith([1, 4]);
+      expect(repo.save).toHaveBeenCalledTimes(1);
+      expect(repo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          staffId: 1,
+          assignedCoordinators: expectedCoordinators,
+        }),
+      );
+      expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
+      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(1, {
+        toEmail: senderEmail,
+        ccEmails: ['old@mspca.org'],
+        ...coordinatorLostStaffEmail(result),
+      });
+      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(2, {
+        toEmail: senderEmail,
+        ccEmails: ['two@mspca.org', 'three@mspca.org'],
+        ...coordinatorGainedStaffEmail(result),
+      });
+      expect(emailsService.sendEmail).not.toHaveBeenCalledWith(
+        expect.objectContaining({ toEmail: staff.email }),
+      );
+      expect(loggerSpy).not.toHaveBeenCalled();
+    });
+
+    it('only removes and emails the removed coordinator when nothing is added', async () => {
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: [oldCoordinator, keptCoordinator],
+      });
+      coordinatorsService.findByIdsOrFail.mockResolvedValue([oldCoordinator]);
+      repo.save.mockImplementation(async (value) => value as FosterStaff);
+
+      const result = await service.updateAssignedCoordinators(1, {
+        removed: [1],
+      });
+
+      expect(result.assignedCoordinators).toEqual([keptCoordinator]);
+      expect(coordinatorsService.findActiveByIdsOrFail).not.toHaveBeenCalled();
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledTimes(1);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledWith([1]);
+      expect(repo.save).toHaveBeenCalledTimes(1);
+      expect(repo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          staffId: 1,
+          assignedCoordinators: [keptCoordinator],
+        }),
+      );
+      expect(emailsService.sendEmail).toHaveBeenCalledTimes(1);
+      expect(emailsService.sendEmail).toHaveBeenCalledWith({
+        toEmail: senderEmail,
+        ccEmails: ['old@mspca.org'],
+        ...coordinatorLostStaffEmail(result),
+      });
+    });
+
+    it('sends coordinator emails in batches of 50', async () => {
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: manyCoordinators,
+      });
+      coordinatorsService.findByIdsOrFail.mockResolvedValue(manyCoordinators);
+      repo.save.mockImplementation(async (value) => value as FosterStaff);
+
+      const result = await service.updateAssignedCoordinators(1, {
+        removed: manyCoordinators.map(
+          (coordinator) => coordinator.coordinatorId,
+        ),
+      });
+
+      expect(result.assignedCoordinators).toEqual([]);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledTimes(1);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledWith(
+        manyCoordinators.map((coordinator) => coordinator.coordinatorId),
+      );
+      expect(repo.save).toHaveBeenCalledTimes(1);
+      expect(repo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          staffId: 1,
+          assignedCoordinators: [],
+        }),
+      );
+      expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
+      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          ccEmails: manyCoordinators
+            .slice(0, 50)
+            .map((coordinator) => coordinator.email),
+        }),
+      );
+      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          ccEmails: manyCoordinators
+            .slice(50)
+            .map((coordinator) => coordinator.email),
+        }),
+      );
+    });
+
+    it('does not save or email when the staff member is inactive', async () => {
+      repo.findOne.mockResolvedValue({ ...staff, active: false });
+      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue(
+        newCoordinators,
+      );
+
+      await expect(
+        service.updateAssignedCoordinators(1, { added: [2, 3] }),
+      ).rejects.toThrow(
+        new BadRequestException('Staff member with ID 1 is not active'),
+      );
+      expect(repo.findOne).toHaveBeenCalledTimes(1);
+      expect(repo.findOne).toHaveBeenCalledWith({
+        where: { staffId: 1 },
+        relations: ['assignedCoordinators'],
+      });
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledWith([
+        2, 3,
+      ]);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(emailsService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('does not save or email when an ID is both added and removed', async () => {
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: [oldCoordinator],
+      });
+      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue(
+        newCoordinators,
+      );
+
+      await expect(
+        service.updateAssignedCoordinators(1, {
+          added: [2, 3],
+          removed: [1, 2],
+        }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Coordinator IDs cannot be both added and removed: 2',
+        ),
+      );
+      expect(repo.findOne).toHaveBeenCalledTimes(1);
+      expect(repo.findOne).toHaveBeenCalledWith({
+        where: { staffId: 1 },
+        relations: ['assignedCoordinators'],
+      });
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledWith([
+        2, 3,
+      ]);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(emailsService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('does not save or email when an added coordinator is already assigned', async () => {
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: [oldCoordinator],
+      });
+      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue([
+        oldCoordinator,
+        newCoordinators[0],
+      ]);
+
+      await expect(
+        service.updateAssignedCoordinators(1, { added: [1, 2] }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Coordinators with IDs already assigned to staff member 1: 1',
+        ),
+      );
+      expect(repo.findOne).toHaveBeenCalledTimes(1);
+      expect(repo.findOne).toHaveBeenCalledWith({
+        where: { staffId: 1 },
+        relations: ['assignedCoordinators'],
+      });
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledWith([
+        1, 2,
+      ]);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(emailsService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('does not save or email when a removed coordinator is not assigned', async () => {
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: [oldCoordinator],
+      });
+      coordinatorsService.findByIdsOrFail.mockResolvedValue([
+        oldCoordinator,
+        { coordinatorId: 9 } as FosterCoordinator,
+      ]);
+
+      await expect(
+        service.updateAssignedCoordinators(1, { removed: [1, 9] }),
+      ).rejects.toThrow(
+        new BadRequestException(
+          'Coordinators with IDs not assigned to staff member 1: 9',
+        ),
+      );
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledTimes(1);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledWith([1, 9]);
+      expect(repo.findOne).toHaveBeenCalledTimes(1);
+      expect(repo.findOne).toHaveBeenCalledWith({
+        where: { staffId: 1 },
+        relations: ['assignedCoordinators'],
+      });
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(emailsService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('returns not found when a removed coordinator does not exist', async () => {
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: [oldCoordinator],
+      });
+      coordinatorsService.findByIdsOrFail.mockRejectedValue(
+        new NotFoundException('Coordinators with IDs not found: 9'),
+      );
+
+      await expect(
+        service.updateAssignedCoordinators(1, { removed: [9] }),
+      ).rejects.toThrow(
+        new NotFoundException('Coordinators with IDs not found: 9'),
+      );
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledTimes(1);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledWith([9]);
+      expect(repo.findOne).toHaveBeenCalledTimes(1);
+      expect(repo.findOne).toHaveBeenCalledWith({
+        where: { staffId: 1 },
+        relations: ['assignedCoordinators'],
+      });
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(emailsService.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('still sends the other emails and logs when one email fails', async () => {
+      const error = new Error('SES down');
+      repo.findOne.mockResolvedValue({
+        ...staff,
+        assignedCoordinators: [oldCoordinator],
+      });
+      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue(
+        newCoordinators,
+      );
+      coordinatorsService.findByIdsOrFail.mockResolvedValue([oldCoordinator]);
+      repo.save.mockImplementation(async (value) => value as FosterStaff);
+      emailsService.sendEmail
+        .mockRejectedValueOnce(error)
+        .mockResolvedValue(undefined);
+
+      const result = await service.updateAssignedCoordinators(1, {
+        added: [2, 3],
+        removed: [1],
+      });
 
       expect(result.assignedCoordinators).toEqual(newCoordinators);
       expect(repo.findOne).toHaveBeenCalledTimes(1);
@@ -389,131 +713,21 @@ describe('StaffService', () => {
       expect(coordinatorsService.findActiveByIdsOrFail).toHaveBeenCalledWith([
         2, 3,
       ]);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledTimes(1);
+      expect(coordinatorsService.findByIdsOrFail).toHaveBeenCalledWith([1]);
       expect(repo.save).toHaveBeenCalledTimes(1);
-      expect(repo.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          staffId: 1,
-          assignedCoordinators: newCoordinators,
-        }),
-      );
       expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
-      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(1, {
-        toEmail: process.env.AWS_SES_SENDER_EMAIL ?? '',
+      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(2, {
+        toEmail: senderEmail,
         ccEmails: ['two@mspca.org', 'three@mspca.org'],
         ...coordinatorGainedStaffEmail(result),
       });
-      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(2, {
-        toEmail: staff.email,
-        ...staffAssignedCoordinatorsEmail(staff.firstName, newCoordinators),
-      });
-      expect(loggerSpy).not.toHaveBeenCalled();
-    });
-
-    it('keeps existing coordinators and emails only about the new one', async () => {
-      repo.findOne.mockResolvedValue({
-        ...staff,
-        assignedCoordinators: [existingCoordinator],
-      });
-      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue([
-        newCoordinators[0],
-      ]);
-      repo.save.mockImplementation(async (value) => value as FosterStaff);
-
-      const result = await service.assignCoordinators(1, [2]);
-
-      expect(result.assignedCoordinators).toEqual([
-        existingCoordinator,
-        newCoordinators[0],
-      ]);
-      expect(repo.save).toHaveBeenCalledTimes(1);
-      expect(repo.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          staffId: 1,
-          assignedCoordinators: [existingCoordinator, newCoordinators[0]],
-        }),
+      expect(emailsService.sendEmail).not.toHaveBeenCalledWith(
+        expect.objectContaining({ toEmail: staff.email }),
       );
-      expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
-      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(1, {
-        toEmail: process.env.AWS_SES_SENDER_EMAIL ?? '',
-        ccEmails: ['two@mspca.org'],
-        ...coordinatorGainedStaffEmail(result),
-      });
-      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(2, {
-        toEmail: staff.email,
-        ...staffAssignedCoordinatorsEmail(staff.firstName, [
-          newCoordinators[0],
-        ]),
-      });
-    });
-
-    it('does not save or email when the staff member does not exist', async () => {
-      repo.findOne.mockResolvedValue(null);
-      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue(
-        newCoordinators,
-      );
-
-      await expect(service.assignCoordinators(999, [2, 3])).rejects.toThrow(
-        new NotFoundException('Staff member with ID 999 not found'),
-      );
-      expect(repo.save).not.toHaveBeenCalled();
-      expect(emailsService.sendEmail).not.toHaveBeenCalled();
-    });
-
-    it('does not save or email when the staff member is inactive', async () => {
-      repo.findOne.mockResolvedValue({ ...staff, active: false });
-      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue(
-        newCoordinators,
-      );
-
-      await expect(service.assignCoordinators(1, [2, 3])).rejects.toThrow(
-        new BadRequestException('Staff member with ID 1 is not active'),
-      );
-      expect(repo.save).not.toHaveBeenCalled();
-      expect(emailsService.sendEmail).not.toHaveBeenCalled();
-    });
-
-    it('does not save or email when a coordinator is already assigned', async () => {
-      repo.findOne.mockResolvedValue({
-        ...staff,
-        assignedCoordinators: [existingCoordinator],
-      });
-      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue([
-        existingCoordinator,
-        newCoordinators[0],
-      ]);
-
-      await expect(service.assignCoordinators(1, [1, 2])).rejects.toThrow(
-        new BadRequestException(
-          'Coordinators with IDs already assigned to staff member 1: 1',
-        ),
-      );
-      expect(repo.save).not.toHaveBeenCalled();
-      expect(emailsService.sendEmail).not.toHaveBeenCalled();
-    });
-
-    it('still emails the staff member and logs when the coordinator email fails', async () => {
-      const error = new Error('SES down');
-      repo.findOne.mockResolvedValue({ ...staff, assignedCoordinators: [] });
-      coordinatorsService.findActiveByIdsOrFail.mockResolvedValue(
-        newCoordinators,
-      );
-      repo.save.mockImplementation(async (value) => value as FosterStaff);
-      emailsService.sendEmail
-        .mockRejectedValueOnce(error)
-        .mockResolvedValueOnce(undefined);
-
-      const result = await service.assignCoordinators(1, [2, 3]);
-
-      expect(result.assignedCoordinators).toEqual(newCoordinators);
-      expect(repo.save).toHaveBeenCalledTimes(1);
-      expect(emailsService.sendEmail).toHaveBeenCalledTimes(2);
-      expect(emailsService.sendEmail).toHaveBeenNthCalledWith(2, {
-        toEmail: staff.email,
-        ...staffAssignedCoordinatorsEmail(staff.firstName, newCoordinators),
-      });
       expect(loggerSpy).toHaveBeenCalledTimes(1);
       expect(loggerSpy).toHaveBeenCalledWith(
-        'Failed to send "New staff member assigned to you" email for staff member: { staffId: 1, coordinatorIds: [2, 3] }',
+        'Failed to send "Staff member no longer assigned to you" email for staff member: { staffId: 1 }',
         error,
       );
     });

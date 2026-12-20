@@ -11,6 +11,6 @@ export function coordinatorGainedStaffEmail(staff: FosterStaff): EmailContent {
   const name = escapeHtml(`${staff.firstName} ${staff.lastName}`);
   return {
     subject: 'New staff member assigned to you',
-    bodyHtml: `<p>${name} (staff member ${staff.staffId}) is now assigned to you.</p>`,
+    bodyHtml: `<p>${name} is now assigned to you.</p>`,
   };
 }

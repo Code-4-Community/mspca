@@ -7,7 +7,7 @@ import { Homebase } from '../types';
 import { StaffType } from './staff.types';
 import { CreateStaffDto } from './dtos/create-staff.dto';
 import { ConfirmStaffDto } from './dtos/confirm-staff.dto';
-import { AssignCoordinatorsDto } from './dtos/assign-coordinators.dto';
+import { UpdateAssignedCoordinatorsDto } from './dtos/update-assigned-coordinators.dto';
 
 describe('StaffController', () => {
   let controller: StaffController;
@@ -16,7 +16,7 @@ describe('StaffController', () => {
     confirm: jest.Mock;
     deactivate: jest.Mock;
     activate: jest.Mock;
-    assignCoordinators: jest.Mock;
+    updateAssignedCoordinators: jest.Mock;
   };
 
   const dto = {
@@ -45,7 +45,7 @@ describe('StaffController', () => {
       confirm: jest.fn(),
       deactivate: jest.fn(),
       activate: jest.fn(),
-      assignCoordinators: jest.fn(),
+      updateAssignedCoordinators: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -80,6 +80,7 @@ describe('StaffController', () => {
         staffId: 1,
         ...profile,
         active: true,
+        mostRecentWaiverSigned: true,
         cognitoSub: 'cognito-sub-123',
         assignedCoordinators: [],
       } as FosterStaff;
@@ -167,30 +168,43 @@ describe('StaffController', () => {
     });
   });
 
-  describe('assignCoordinators', () => {
-    const assignDto = { coordinatorIds: [2, 3] } as AssignCoordinatorsDto;
+  describe('updateAssignedCoordinators', () => {
+    const updateDto = {
+      added: [3],
+      removed: [2],
+    } as UpdateAssignedCoordinatorsDto;
 
-    it('returns the staff member with their assigned coordinators', async () => {
+    it('returns the staff member with their updated coordinators', async () => {
       const staff = {
         staffId: 1,
-        assignedCoordinators: [{ coordinatorId: 2 }, { coordinatorId: 3 }],
+        assignedCoordinators: [{ coordinatorId: 3 }],
       } as FosterStaff;
-      service.assignCoordinators.mockResolvedValue(staff);
+      service.updateAssignedCoordinators.mockResolvedValue(staff);
 
-      const result = await controller.assignCoordinators(1, assignDto);
+      const result = await controller.updateAssignedCoordinators(1, updateDto);
 
       expect(result).toEqual(staff);
-      expect(service.assignCoordinators).toHaveBeenCalledTimes(1);
-      expect(service.assignCoordinators).toHaveBeenCalledWith(1, [2, 3]);
+      expect(service.updateAssignedCoordinators).toHaveBeenCalledTimes(1);
+      expect(service.updateAssignedCoordinators).toHaveBeenCalledWith(
+        1,
+        updateDto,
+      );
     });
 
     it('propagates errors thrown by the service', async () => {
-      service.assignCoordinators.mockRejectedValue(
+      service.updateAssignedCoordinators.mockRejectedValue(
         new NotFoundException('Coordinators with IDs not found: 3'),
       );
 
-      await expect(controller.assignCoordinators(1, assignDto)).rejects.toThrow(
+      await expect(
+        controller.updateAssignedCoordinators(1, updateDto),
+      ).rejects.toThrow(
         new NotFoundException('Coordinators with IDs not found: 3'),
+      );
+      expect(service.updateAssignedCoordinators).toHaveBeenCalledTimes(1);
+      expect(service.updateAssignedCoordinators).toHaveBeenCalledWith(
+        1,
+        updateDto,
       );
     });
   });

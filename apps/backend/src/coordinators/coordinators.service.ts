@@ -179,19 +179,7 @@ export class CoordinatorsService {
    * @throws {BadRequestException} If any coordinator is inactive.
    */
   async findActiveByIdsOrFail(ids: number[]): Promise<FosterCoordinator[]> {
-    const coordinators = await this.repo.find({
-      where: { coordinatorId: In(ids) },
-      order: { coordinatorId: 'ASC' },
-    });
-
-    const foundIds = new Set(coordinators.map((c) => c.coordinatorId));
-    const missing = ids.filter((id) => !foundIds.has(id));
-
-    if (missing.length > 0) {
-      throw new NotFoundException(
-        `Coordinators with IDs not found: ${missing.join(', ')}`,
-      );
-    }
+    const coordinators = await this.findByIdsOrFail(ids);
 
     const inactive = coordinators
       .filter((c) => !c.active)
@@ -200,6 +188,33 @@ export class CoordinatorsService {
     if (inactive.length > 0) {
       throw new BadRequestException(
         `Coordinators with IDs are not active: ${inactive.join(', ')}`,
+      );
+    }
+
+    return coordinators;
+  }
+
+  /**
+   * Fetches coordinators by their IDs, regardless of their active status.
+   *
+   * @param ids - The IDs of the coordinators to retrieve.
+   * @returns The coordinators, ordered by ID.
+   * @throws {NotFoundException} If any ID does not match a coordinator.
+   */
+  async findByIdsOrFail(ids: number[]): Promise<FosterCoordinator[]> {
+    const coordinators = await this.repo.find({
+      where: { coordinatorId: In(ids) },
+      order: { coordinatorId: 'ASC' },
+    });
+
+    const foundIds = new Set(
+      coordinators.map((coordinator) => coordinator.coordinatorId),
+    );
+    const missing = ids.filter((id) => !foundIds.has(id));
+
+    if (missing.length > 0) {
+      throw new NotFoundException(
+        `Coordinators with IDs not found: ${missing.join(', ')}`,
       );
     }
 

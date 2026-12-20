@@ -13,7 +13,7 @@ import { StaffService } from './staff.service';
 import { FosterStaff } from './staff.entity';
 import { CreateStaffDto } from './dtos/create-staff.dto';
 import { ConfirmStaffDto } from './dtos/confirm-staff.dto';
-import { AssignCoordinatorsDto } from './dtos/assign-coordinators.dto';
+import { UpdateAssignedCoordinatorsDto } from './dtos/update-assigned-coordinators.dto';
 import { Public } from '../aws/cognito/cognito.decorator';
 import { validateId } from '../utils/validation.utils';
 
@@ -138,9 +138,9 @@ export class StaffController {
 
   @Patch('/:id/coordinators')
   @ApiOperation({
-    summary: 'Assign a foster coordinator to a staff member',
+    summary: 'Update the foster coordinators assigned to a staff member',
     description:
-      'Adds the coordinator to an active staff member and emails the new coordinator and the staff member. The coordinator must exist and be active; homebase does not matter. Usually one coordinator is sent; more than one is only expected while a staff member is switching coordinators.',
+      'Adds and/or removes coordinators assigned to an active staff member. Added coordinators must exist and be active; removed coordinators must currently be assigned. Emails the removed coordinators, the added coordinators, and, when coordinators were added, the staff member. At least one of added or removed must be sent.',
   })
   @ApiParam({
     name: 'id',
@@ -150,23 +150,24 @@ export class StaffController {
   @ApiResponse({
     status: HttpStatus.OK,
     description:
-      'The coordinator was assigned to the staff member and both were notified',
+      'The assigned coordinators of this staff member were updated and the coordinators were notified',
     type: FosterStaff,
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
     description:
-      'Invalid staff member ID or coordinator ID, the staff member or coordinator is inactive, or the coordinator is already assigned',
+      'Invalid staff member ID or body, the staff member or an added coordinator is inactive, an added coordinator is already assigned, an ID is both added and removed, or a removed coordinator was not assigned',
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'The staff member or coordinator does not exist',
+    description:
+      'The staff member or an added or removed coordinator does not exist',
   })
-  async assignCoordinators(
+  async updateAssignedCoordinators(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: AssignCoordinatorsDto,
+    @Body() dto: UpdateAssignedCoordinatorsDto,
   ): Promise<FosterStaff> {
     validateId(id, 'Staff member');
-    return this.staffService.assignCoordinators(id, dto.coordinatorIds);
+    return this.staffService.updateAssignedCoordinators(id, dto);
   }
 }
