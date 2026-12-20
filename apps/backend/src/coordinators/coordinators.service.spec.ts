@@ -7,10 +7,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { CoordinatorsService } from './coordinators.service';
 import { FosterCoordinator } from './coordinators.entity';
 import { FosterVolunteer } from '../volunteers/volunteers.entity';
+import { FosterStaff } from '../staff/staff.entity';
 import { CreateCoordinatorDto } from './dtos/create-coordinator.dto';
 import { ConfirmCoordinatorDto } from './dtos/confirm-coordinator.dto';
 import { CognitoService } from '../aws/cognito/cognito.service';
@@ -22,6 +23,21 @@ describe('CoordinatorsService', () => {
   let repo: jest.Mocked<Repository<FosterCoordinator>>;
   let volunteerRepo: jest.Mocked<Repository<FosterVolunteer>>;
   let cognitoService: jest.Mocked<CognitoService>;
+  let transactionManager: {
+    findOne: jest.Mock;
+    createQueryBuilder: jest.Mock;
+    save: jest.Mock;
+  };
+  let managerQueryBuilder: {
+    where: jest.Mock;
+    orderBy: jest.Mock;
+    setLock: jest.Mock;
+    innerJoin: jest.Mock;
+    andWhere: jest.Mock;
+    getMany: jest.Mock;
+    getCount: jest.Mock;
+  };
+  let managerTransaction: jest.Mock;
   let loggerSpy: jest.SpyInstance;
 
   const dto: CreateCoordinatorDto = {
@@ -53,6 +69,28 @@ describe('CoordinatorsService', () => {
   } as FosterCoordinator;
 
   beforeEach(async () => {
+    transactionManager = {
+      findOne: jest.fn(),
+      createQueryBuilder: jest.fn(),
+      save: jest.fn(),
+    };
+    managerQueryBuilder = {
+      where: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      setLock: jest.fn().mockReturnThis(),
+      innerJoin: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn(),
+      getCount: jest.fn(),
+    };
+    transactionManager.createQueryBuilder.mockReturnValue(managerQueryBuilder);
+    managerTransaction = jest
+      .fn()
+      .mockImplementation(
+        (callback: (manager: typeof transactionManager) => Promise<unknown>) =>
+          callback(transactionManager),
+      );
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CoordinatorsService,
@@ -63,6 +101,7 @@ describe('CoordinatorsService', () => {
             findOne: jest.fn(),
             find: jest.fn(),
             save: jest.fn(),
+            manager: { transaction: managerTransaction },
           },
         },
         {
@@ -463,6 +502,29 @@ describe('CoordinatorsService', () => {
       });
     });
 
+    it('locks coordinator rows when called inside a transaction', async () => {
+      const coordinators = [
+        { coordinatorId: 2, active: true } as FosterCoordinator,
+      ];
+      managerQueryBuilder.getMany.mockResolvedValue(coordinators);
+
+      const result = await service.findByIdsOrFail(
+        [2],
+        transactionManager as unknown as EntityManager,
+      );
+
+      expect(result).toEqual(coordinators);
+      expect(transactionManager.createQueryBuilder).toHaveBeenCalledTimes(1);
+      expect(transactionManager.createQueryBuilder).toHaveBeenCalledWith(
+        FosterCoordinator,
+        'coordinator',
+      );
+      expect(managerQueryBuilder.setLock).toHaveBeenCalledTimes(1);
+      expect(managerQueryBuilder.setLock).toHaveBeenCalledWith(
+        'pessimistic_write',
+      );
+    });
+
     it('throws NotFoundException listing missing IDs', async () => {
       repo.find.mockResolvedValue([
         { coordinatorId: 2, active: false },
@@ -481,22 +543,84 @@ describe('CoordinatorsService', () => {
 
   describe('deactivate', () => {
     it('deactivates an active coordinator', async () => {
-      repo.findOne.mockResolvedValue({ ...coordinator });
-      repo.save.mockImplementation(async (value) => value as FosterCoordinator);
+      transactionManager.findOne.mockResolvedValue({ ...coordinator });
+      managerQueryBuilder.getCount.mockResolvedValue(0);
+      transactionManager.save.mockImplementation(
+        async (value) => value as FosterCoordinator,
+      );
 
       const result = await service.deactivate(1);
 
       expect(result.active).toBe(false);
-      expect(repo.save).toHaveBeenCalled();
+      expect(managerTransaction).toHaveBeenCalledTimes(1);
+      expect(transactionManager.findOne).toHaveBeenCalledTimes(2);
+      expect(transactionManager.findOne).toHaveBeenNthCalledWith(
+        1,
+        FosterCoordinator,
+        {
+          where: { coordinatorId: 1 },
+          lock: { mode: 'pessimistic_write' },
+        },
+      );
+      expect(transactionManager.findOne).toHaveBeenNthCalledWith(
+        2,
+        FosterCoordinator,
+        {
+          where: { coordinatorId: 1 },
+          relations: ['assignedVolunteers'],
+        },
+      );
+      expect(transactionManager.createQueryBuilder).toHaveBeenCalledTimes(1);
+      expect(transactionManager.createQueryBuilder).toHaveBeenCalledWith(
+        FosterStaff,
+        'staff',
+      );
+      expect(managerQueryBuilder.innerJoin).toHaveBeenCalledTimes(1);
+      expect(managerQueryBuilder.innerJoin).toHaveBeenCalledWith(
+        'staff.assignedCoordinators',
+        'coordinator',
+      );
+      expect(managerQueryBuilder.where).toHaveBeenCalledTimes(1);
+      expect(managerQueryBuilder.where).toHaveBeenCalledWith(
+        'staff.active = :active',
+        { active: true },
+      );
+      expect(managerQueryBuilder.andWhere).toHaveBeenCalledTimes(1);
+      expect(managerQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'coordinator.coordinatorId = :coordinatorId',
+        { coordinatorId: 1 },
+      );
+      expect(managerQueryBuilder.getCount).toHaveBeenCalledTimes(1);
+      expect(transactionManager.save).toHaveBeenCalledTimes(1);
+      expect(transactionManager.save).toHaveBeenCalledWith(
+        expect.objectContaining({ coordinatorId: 1, active: false }),
+      );
     });
 
     it('rejects an already inactive coordinator', async () => {
-      repo.findOne.mockResolvedValue({
+      transactionManager.findOne.mockResolvedValue({
         ...coordinator,
         active: false,
       });
 
-      await expect(service.deactivate(1)).rejects.toThrow(BadRequestException);
+      await expect(service.deactivate(1)).rejects.toThrow(
+        new BadRequestException('Coordinator with ID 1 is already inactive'),
+      );
+      expect(transactionManager.createQueryBuilder).not.toHaveBeenCalled();
+      expect(transactionManager.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects deactivation while active staff remain assigned', async () => {
+      transactionManager.findOne.mockResolvedValue({ ...coordinator });
+      managerQueryBuilder.getCount.mockResolvedValue(1);
+
+      await expect(service.deactivate(1)).rejects.toThrow(
+        new ConflictException(
+          'Coordinator with ID 1 still has active staff assignments',
+        ),
+      );
+      expect(managerQueryBuilder.getCount).toHaveBeenCalledTimes(1);
+      expect(transactionManager.save).not.toHaveBeenCalled();
     });
   });
 

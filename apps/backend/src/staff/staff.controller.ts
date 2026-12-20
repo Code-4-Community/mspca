@@ -140,7 +140,7 @@ export class StaffController {
   @ApiOperation({
     summary: 'Update the foster coordinators assigned to a staff member',
     description:
-      'Adds and/or removes coordinators assigned to an active staff member. Added coordinators must exist and be active; removed coordinators must currently be assigned. Emails the removed coordinators, the added coordinators, and, when coordinators were added, the staff member. At least one of added or removed must be sent.',
+      'Adds and/or removes coordinators assigned to an active staff member. Added coordinators must exist and be active; removed coordinators must currently be assigned. Emails active removed coordinators and added coordinators. At least one of added or removed must be sent.',
   })
   @ApiParam({
     name: 'id',

@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { FosterStaff } from './staff.entity';
 import { CreateStaffDto } from './dtos/create-staff.dto';
 import { ConfirmStaffDto } from './dtos/confirm-staff.dto';
@@ -132,11 +132,43 @@ export class StaffService {
    * Fetches a staff member by their ID and verifies they are active.
    *
    * @param id - The ID of the staff member to retrieve.
+   * @param manager - Optional transaction manager used to lock the staff member during updates.
    * @returns The staff member.
    * @throws {NotFoundException} If no staff member exists with the given ID.
    * @throws {BadRequestException} If the staff member is not active.
    */
-  async findActiveOrFail(id: number): Promise<FosterStaff> {
+  async findActiveOrFail(
+    id: number,
+    manager?: EntityManager,
+  ): Promise<FosterStaff> {
+    if (manager) {
+      const lockedStaff = await manager.findOne(FosterStaff, {
+        where: { staffId: id },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!lockedStaff) {
+        throw new NotFoundException(`Staff member with ID ${id} not found`);
+      }
+
+      if (!lockedStaff.active) {
+        throw new BadRequestException(
+          `Staff member with ID ${id} is not active`,
+        );
+      }
+
+      const staffWithCoordinators = await manager.findOne(FosterStaff, {
+        where: { staffId: id },
+        relations: ['assignedCoordinators'],
+      });
+
+      if (!staffWithCoordinators) {
+        throw new NotFoundException(`Staff member with ID ${id} not found`);
+      }
+
+      return staffWithCoordinators;
+    }
+
     const staff = await this.findByIdOrFail(id);
 
     if (!staff.active) {
@@ -223,8 +255,9 @@ export class StaffService {
    * Added coordinators must exist and be active.
    * Removed coordinators must currently be assigned, may be inactive.
    * Only active removed coordinators are emailed.
-   * Emails are best-effort: a failed send is logged rather than failing the request, since
-   * the update is already saved, one failed send does not stop the others.
+   * The update is serialized per staff member and coordinator. Notifications are
+   * sent after the transaction commits and are best-effort: a failed send is logged,
+   * and one failed send does not stop the others.
    *
    * @param id - The ID of the staff member.
    * @param dto - The coordinator IDs to add and/or remove.
@@ -237,64 +270,74 @@ export class StaffService {
     dto: UpdateAssignedCoordinatorsDto,
   ): Promise<FosterStaff> {
     const { added = [], removed = [] } = dto;
-    const [staff, addedCoordinators] = await Promise.all([
-      this.findActiveOrFail(id),
-      added.length > 0
-        ? this.coordinatorsService.findActiveByIdsOrFail(added)
-        : Promise.resolve([]),
-    ]);
+    const { saved, removedCoordinators, addedCoordinators } =
+      await this.repo.manager.transaction(async (manager) => {
+        const staff = await this.findActiveOrFail(id, manager);
+        const removedSet = new Set(removed);
+        const overlapping = added.filter((coordinatorId) =>
+          removedSet.has(coordinatorId),
+        );
+        if (overlapping.length > 0) {
+          throw new BadRequestException(
+            `Coordinator IDs cannot be both added and removed: ${overlapping.join(
+              ', ',
+            )}`,
+          );
+        }
 
-    const removedSet = new Set(removed);
-    const overlapping = added.filter((coordinatorId) =>
-      removedSet.has(coordinatorId),
-    );
-    if (overlapping.length > 0) {
-      throw new BadRequestException(
-        `Coordinator IDs cannot be both added and removed: ${overlapping.join(
-          ', ',
-        )}`,
-      );
-    }
+        const requestedIds = [...new Set([...added, ...removed])];
+        if (requestedIds.length > 0) {
+          await this.coordinatorsService.findByIdsOrFail(requestedIds, manager);
+        }
 
-    const assignedIds = new Set(
-      staff.assignedCoordinators.map((c) => c.coordinatorId),
-    );
-    const alreadyAssigned = added.filter((coordinatorId) =>
-      assignedIds.has(coordinatorId),
-    );
-    if (alreadyAssigned.length > 0) {
-      throw new BadRequestException(
-        `Coordinators with IDs already assigned to staff member ${id}: ${alreadyAssigned.join(
-          ', ',
-        )}`,
-      );
-    }
+        const addedCoordinators =
+          added.length > 0
+            ? await this.coordinatorsService.findActiveByIdsOrFail(
+                added,
+                manager,
+              )
+            : [];
 
-    if (removed.length > 0) {
-      await this.coordinatorsService.findByIdsOrFail(removed);
-    }
+        const assignedIds = new Set(
+          staff.assignedCoordinators.map(
+            (coordinator) => coordinator.coordinatorId,
+          ),
+        );
+        const alreadyAssigned = added.filter((coordinatorId) =>
+          assignedIds.has(coordinatorId),
+        );
+        if (alreadyAssigned.length > 0) {
+          throw new BadRequestException(
+            `Coordinators with IDs already assigned to staff member ${id}: ${alreadyAssigned.join(
+              ', ',
+            )}`,
+          );
+        }
 
-    const notAssigned = removed.filter(
-      (coordinatorId) => !assignedIds.has(coordinatorId),
-    );
-    if (notAssigned.length > 0) {
-      throw new BadRequestException(
-        `Coordinators with IDs not assigned to staff member ${id}: ${notAssigned.join(
-          ', ',
-        )}`,
-      );
-    }
+        const notAssigned = removed.filter(
+          (coordinatorId) => !assignedIds.has(coordinatorId),
+        );
+        if (notAssigned.length > 0) {
+          throw new BadRequestException(
+            `Coordinators with IDs not assigned to staff member ${id}: ${notAssigned.join(
+              ', ',
+            )}`,
+          );
+        }
 
-    const removedCoordinators = staff.assignedCoordinators.filter((c) =>
-      removedSet.has(c.coordinatorId),
-    );
-    staff.assignedCoordinators = [
-      ...staff.assignedCoordinators.filter(
-        (c) => !removedSet.has(c.coordinatorId),
-      ),
-      ...addedCoordinators,
-    ];
-    const saved = await this.repo.save(staff);
+        const removedCoordinators = staff.assignedCoordinators.filter(
+          (coordinator) => removedSet.has(coordinator.coordinatorId),
+        );
+        staff.assignedCoordinators = [
+          ...staff.assignedCoordinators.filter(
+            (coordinator) => !removedSet.has(coordinator.coordinatorId),
+          ),
+          ...addedCoordinators,
+        ];
+        const saved = await manager.save(staff);
+
+        return { saved, removedCoordinators, addedCoordinators };
+      });
 
     await Promise.all([
       this.notifyCoordinators(
@@ -314,8 +357,8 @@ export class StaffService {
 
   /**
    * Sends coordinator notification emails to the sender address with the
-   * coordinators cc'd in batches of 50. Sends nothing when there are no
-   * coordinators.
+   * coordinators cc'd in batches of 49, leaving room for the sender address
+   * within SES's 50-recipient limit. Sends nothing when there are no coordinators.
    *
    * @param coordinators - The coordinators to cc.
    * @param email - The email's subject and body.
@@ -331,7 +374,7 @@ export class StaffService {
       return;
     }
 
-    const batchSize = 50;
+    const batchSize = 49;
     const batches = Array.from(
       { length: Math.ceil(coordinators.length / batchSize) },
       (_, index) =>

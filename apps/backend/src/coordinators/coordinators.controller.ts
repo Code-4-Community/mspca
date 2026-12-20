@@ -109,6 +109,11 @@ export class CoordinatorsController {
     status: HttpStatus.NOT_FOUND,
     description: 'Coordinator with the given ID does not exist',
   })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'The coordinator still has active staff assignments; reassign them before deactivation',
+  })
   async deactivate(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<FosterCoordinator> {
