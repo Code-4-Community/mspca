@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ArrayOverlap, FindOperator } from 'typeorm';
 import { VolunteersService } from './volunteers.service';
 import { FosterVolunteer } from './volunteers.entity';
 import {
@@ -64,6 +65,23 @@ describe('VolunteersService', () => {
   let mockCoordinatorsService: { findActiveByHomebase: jest.Mock };
   let emailsService: { sendEmail: jest.Mock };
   let mockAnimalsService: { checkAllExistOrFail: jest.Mock };
+
+  const mockVolunteers = [
+    {
+      volunteerId: 1,
+      firstName: 'Jane',
+      lastName: 'Doe',
+      fosterType: [FosterType.DOG],
+      status: VolunteerStatus.ACTIVE,
+    },
+    {
+      volunteerId: 2,
+      firstName: 'John',
+      lastName: 'Smith',
+      fosterType: [FosterType.CAT],
+      status: VolunteerStatus.ACTIVE,
+    },
+  ] as FosterVolunteer[];
 
   beforeEach(async () => {
     mockRepo = {
@@ -320,7 +338,7 @@ describe('VolunteersService', () => {
         ...profile,
         childrenAges: [],
         pets: [],
-        status: VolunteerStatus.PENDING,
+        status: VolunteerStatus.UNCONFIRMED,
         mostRecentWaiverSigned: true,
         cognitoSub: 'cognito-sub-123',
         assignedCoordinators: bostonCoordinators,
@@ -330,7 +348,7 @@ describe('VolunteersService', () => {
         ...profile,
         childrenAges: [],
         pets: [],
-        status: VolunteerStatus.PENDING,
+        status: VolunteerStatus.UNCONFIRMED,
         mostRecentWaiverSigned: true,
         cognitoSub: 'cognito-sub-123',
         assignedCoordinators: bostonCoordinators,
@@ -551,7 +569,7 @@ describe('VolunteersService', () => {
       expect(mockRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           ...profile,
-          status: VolunteerStatus.PENDING,
+          status: VolunteerStatus.UNCONFIRMED,
           cognitoSub: 'cognito-sub-123',
         }),
       );
@@ -566,6 +584,7 @@ describe('VolunteersService', () => {
     it('confirms the Cognito user with the FosterVolunteer role when the volunteer exists', async () => {
       mockRepo.findOneBy.mockResolvedValue({
         volunteerId: 1,
+        status: VolunteerStatus.UNCONFIRMED,
       } as FosterVolunteer);
       mockCognitoService.confirmUser.mockResolvedValue(undefined);
 
@@ -585,6 +604,54 @@ describe('VolunteersService', () => {
       expect(mockRepo.delete).not.toHaveBeenCalled();
     });
 
+    it('moves an unconfirmed volunteer to pending once their email is confirmed', async () => {
+      mockRepo.findOneBy.mockResolvedValue({
+        volunteerId: 1,
+        status: VolunteerStatus.UNCONFIRMED,
+      } as FosterVolunteer);
+      mockCognitoService.confirmUser.mockResolvedValue(undefined);
+
+      await service.confirm({ email: 'jane@example.com', code: '123456' });
+
+      expect(mockRepo.save).toHaveBeenCalledTimes(1);
+      expect(mockRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          volunteerId: 1,
+          status: VolunteerStatus.PENDING,
+        }),
+      );
+    });
+
+    it('throws ConflictException without calling Cognito if the volunteer is not unconfirmed', async () => {
+      mockRepo.findOneBy.mockResolvedValue({
+        volunteerId: 1,
+        status: VolunteerStatus.PENDING,
+      } as FosterVolunteer);
+
+      await expect(
+        service.confirm({ email: 'jane@example.com', code: '123456' }),
+      ).rejects.toThrow(
+        new ConflictException('Only unconfirmed Volunteers can be confirmed'),
+      );
+      expect(mockCognitoService.confirmUser).not.toHaveBeenCalled();
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('does not move the volunteer to pending when Cognito confirmation fails', async () => {
+      mockRepo.findOneBy.mockResolvedValue({
+        volunteerId: 1,
+        status: VolunteerStatus.UNCONFIRMED,
+      } as FosterVolunteer);
+      mockCognitoService.confirmUser.mockRejectedValue(
+        new BadRequestException('Invalid verification code'),
+      );
+
+      await expect(
+        service.confirm({ email: 'jane@example.com', code: '000000' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException without calling Cognito when no volunteer has the email', async () => {
       mockRepo.findOneBy.mockResolvedValue(null);
 
@@ -600,6 +667,7 @@ describe('VolunteersService', () => {
     it('propagates errors from Cognito', async () => {
       mockRepo.findOneBy.mockResolvedValue({
         volunteerId: 1,
+        status: VolunteerStatus.UNCONFIRMED,
       } as FosterVolunteer);
       const error = new BadRequestException('Invalid verification code');
       mockCognitoService.confirmUser.mockRejectedValue(error);
@@ -615,6 +683,7 @@ describe('VolunteersService', () => {
     it('propagates group assignment failures from Cognito without attempting duplicate cleanup', async () => {
       mockRepo.findOneBy.mockResolvedValue({
         volunteerId: 1,
+        status: VolunteerStatus.UNCONFIRMED,
       } as FosterVolunteer);
 
       const error = new InternalServerErrorException('Failed to confirm user');
@@ -2136,6 +2205,125 @@ describe('VolunteersService', () => {
       expect(findSpy).toHaveBeenCalledWith(999);
       expect(mockAnimalsService.checkAllExistOrFail).not.toHaveBeenCalled();
       expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findActiveByFosterTypes', () => {
+    const inactiveVolunteer = {
+      volunteerId: 3,
+      firstName: 'Ann',
+      lastName: 'Lee',
+      fosterType: [FosterType.DOG, FosterType.FARM_ANIMALS],
+      status: VolunteerStatus.INACTIVE,
+    } as FosterVolunteer;
+    const catAndDogVolunteer = {
+      volunteerId: 4,
+      firstName: 'Nick',
+      lastName: 'Wilde',
+      fosterType: [FosterType.CAT, FosterType.DOG],
+      status: VolunteerStatus.ACTIVE,
+    } as FosterVolunteer;
+    const smallAnimalsVolunteer = {
+      volunteerId: 5,
+      firstName: 'Judy',
+      lastName: 'Hopps',
+      fosterType: [FosterType.SMALL_ANIMALS],
+      status: VolunteerStatus.ACTIVE,
+    } as FosterVolunteer;
+
+    beforeEach(() => {
+      mockRepo.find.mockImplementation(
+        ({ where }: { where: Partial<Record<string, unknown>> }) =>
+          Promise.resolve(
+            [
+              ...mockVolunteers,
+              catAndDogVolunteer,
+              smallAnimalsVolunteer,
+              inactiveVolunteer,
+            ].filter(
+              (v) =>
+                v.status === where.status &&
+                (!where.fosterType ||
+                  v.fosterType.some((t) =>
+                    (
+                      where.fosterType as FindOperator<FosterType[]>
+                    ).value.includes(t),
+                  )),
+            ),
+          ),
+      );
+    });
+
+    it('should return active volunteers matching any of the foster types', async () => {
+      const result = await service.findActiveByFosterTypes([
+        FosterType.DOG,
+        FosterType.CAT,
+      ]);
+
+      expect(result).toEqual([...mockVolunteers, catAndDogVolunteer]);
+      expect(result.every((v) => v.status === VolunteerStatus.ACTIVE)).toBe(
+        true,
+      );
+      expect(
+        result.every((v) =>
+          v.fosterType.some(
+            (t) => t === FosterType.DOG || t === FosterType.CAT,
+          ),
+        ),
+      ).toBe(true);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
+      expect(mockRepo.find).toHaveBeenCalledWith({
+        where: {
+          status: VolunteerStatus.ACTIVE,
+          fosterType: ArrayOverlap([FosterType.DOG, FosterType.CAT]),
+        },
+      });
+    });
+
+    it('includes a volunteer with multiple foster types when searching for only one of them', async () => {
+      const result = await service.findActiveByFosterTypes([FosterType.DOG]);
+
+      expect(result).toEqual([mockVolunteers[0], catAndDogVolunteer]);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
+      expect(mockRepo.find).toHaveBeenCalledWith({
+        where: {
+          status: VolunteerStatus.ACTIVE,
+          fosterType: ArrayOverlap([FosterType.DOG]),
+        },
+      });
+    });
+
+    it('should return every active volunteer when no foster types are given', async () => {
+      const result = await service.findActiveByFosterTypes([]);
+
+      expect(result).toEqual([
+        ...mockVolunteers,
+        catAndDogVolunteer,
+        smallAnimalsVolunteer,
+      ]);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
+      expect(mockRepo.find).toHaveBeenCalledWith({
+        where: { status: VolunteerStatus.ACTIVE },
+      });
+    });
+
+    it('returns an empty array when no active volunteer matches the foster types', async () => {
+      const result = await service.findActiveByFosterTypes([
+        FosterType.FARM_ANIMALS,
+        FosterType.BABY_BOTTLE_ANIMALS,
+      ]);
+
+      expect(result).toEqual([]);
+      expect(mockRepo.find).toHaveBeenCalledTimes(1);
+      expect(mockRepo.find).toHaveBeenCalledWith({
+        where: {
+          status: VolunteerStatus.ACTIVE,
+          fosterType: ArrayOverlap([
+            FosterType.FARM_ANIMALS,
+            FosterType.BABY_BOTTLE_ANIMALS,
+          ]),
+        },
+      });
     });
   });
 

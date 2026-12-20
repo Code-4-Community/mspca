@@ -1,6 +1,5 @@
 import { Global, Module, OnModuleInit, Logger } from '@nestjs/common';
 import { CognitoJWTGuard } from './cognito.guard';
-import { APP_GUARD } from '@nestjs/core';
 import { CognitoService } from './cognito.service';
 import {
   getCognitoConfig,
@@ -10,11 +9,8 @@ import {
 
 @Global()
 @Module({
-  providers: [
-    CognitoService,
-    { provide: APP_GUARD, useClass: CognitoJWTGuard },
-  ],
-  exports: [CognitoService],
+  providers: [CognitoService, CognitoJWTGuard],
+  exports: [CognitoService, CognitoJWTGuard],
 })
 export class CognitoModule implements OnModuleInit {
   private readonly logger = new Logger(CognitoModule.name);
