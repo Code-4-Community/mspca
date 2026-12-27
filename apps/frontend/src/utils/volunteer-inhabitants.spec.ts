@@ -1,10 +1,10 @@
-import { FosterType } from '../../types';
+import { FosterType } from '../types';
 import {
   EMPTY_INHABITANTS,
   isInhabitantsComplete,
   toInhabitantsBody,
   type Inhabitants,
-} from './InhabitantsFields';
+} from './volunteer-inhabitants';
 
 const dog = {
   species: FosterType.DOG,

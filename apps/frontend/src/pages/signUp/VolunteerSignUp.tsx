@@ -4,14 +4,9 @@ import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
 import AccountCreatedStep from '@components/signUp/AccountCreatedStep';
-import AccountEmailField from '@components/signUp/AccountEmailField';
 import AdditionalCommentsStep from '@components/signUp/AdditionalCommentsStep';
-import InhabitantsFields, {
-  EMPTY_INHABITANTS,
-  isInhabitantsComplete,
-  toInhabitantsBody,
-  type Inhabitants,
-} from '@components/signUp/InhabitantsFields';
+import EmailStep from '@components/signUp/EmailStep';
+import InhabitantsFields from '@components/signUp/InhabitantsFields';
 import PasswordStep from '@components/signUp/PasswordStep';
 import PersonalInfoFields, {
   EMPTY_PERSONAL_INFO,
@@ -28,6 +23,12 @@ import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
 import YesNoField from '@components/signUp/YesNoField';
 import { FosterType } from '../../types';
 import { getCreateAccountErrorMessage, isValidEmail } from '@utils/signUp';
+import {
+  EMPTY_INHABITANTS,
+  isInhabitantsComplete,
+  toInhabitantsBody,
+  type Inhabitants,
+} from '@utils/volunteer-inhabitants';
 import { ROUTES } from '../../routes';
 
 // In the order they're shown. 'email' is where the account is created.
@@ -85,6 +86,13 @@ const VolunteerSignUp: React.FC = () => {
         : [...current, type],
     );
 
+  /**
+   * Creates the account and moves on to the verify step, or shows the error.
+   * Only homebase, livelyNeighborhood and hasSeparateFosterRoom are checked
+   * because they're the only fields that can still be '' or null here; the
+   * earlier steps' Continue buttons already require them, so the check just
+   * narrows their types for the request body.
+   */
   const createAccount = async () => {
     if (
       residence.homebase === '' ||
@@ -233,30 +241,19 @@ const VolunteerSignUp: React.FC = () => {
         />
       );
 
-    case 'email': {
-      // Pre-filled from the first step and kept in sync with it, so the
-      // account is created with whatever email is here. Only flagged once
-      // something is typed.
-      const emailError =
-        email !== '' && !isValidEmail(email)
-          ? 'Enter a valid email address'
-          : error;
+    case 'email':
       return (
-        <SignUpLayout
-          description="Enter the email address to be associated with your account"
+        <EmailStep
+          value={info.email}
+          onChange={(newEmail) => setInfo({ ...info, email: newEmail })}
+          isValid={isValidEmail}
+          invalidMessage="Enter a valid email address"
+          error={error}
+          submitting={submitting}
           onBack={back}
           onSubmit={createAccount}
-          submitDisabled={!isValidEmail(email)}
-          submitting={submitting}
-        >
-          <AccountEmailField
-            value={info.email}
-            onChange={(newEmail) => setInfo({ ...info, email: newEmail })}
-            error={emailError}
-          />
-        </SignUpLayout>
+        />
       );
-    }
 
     case 'verify':
       // No back arrow: the account already exists, so going back and

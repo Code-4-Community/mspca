@@ -44,6 +44,16 @@ describe('getPasswordChecks', () => {
     ]);
   });
 
+  it('needs a number', () => {
+    expect(metFlags('Password!', 'Password!')[3]).toBe(false);
+    expect(metFlags('Password1!', 'Password1!')[3]).toBe(true);
+  });
+
+  it('needs a special character', () => {
+    expect(metFlags('Password1', 'Password1')[4]).toBe(false);
+    expect(metFlags('Password1!', 'Password1!')[4]).toBe(true);
+  });
+
   it('does not count a space as a special character', () => {
     expect(metFlags('Password 12', 'Password 12')[4]).toBe(false);
   });

@@ -37,6 +37,9 @@ describe('isValidUsPhone', () => {
     expect(isValidUsPhone('(617) 555-1234')).toBe(true);
     expect(isValidUsPhone('617.555.1234')).toBe(true);
     expect(isValidUsPhone('+1 617-555-1234')).toBe(true);
+    expect(isValidUsPhone('(617)555-1234')).toBe(true);
+    expect(isValidUsPhone('+16175551234')).toBe(true);
+    expect(isValidUsPhone('617-555-1234')).toBe(true);
   });
 
   it('rejects the wrong number of digits, letters, and area codes or exchanges starting with 0 or 1', () => {
@@ -45,6 +48,7 @@ describe('isValidUsPhone', () => {
     expect(isValidUsPhone('617-555-12ab')).toBe(false);
     expect(isValidUsPhone('117-555-1234')).toBe(false);
     expect(isValidUsPhone('617-155-1234')).toBe(false);
+    expect(isValidUsPhone('(+1)1234567890')).toBe(false);
     expect(isValidUsPhone('')).toBe(false);
   });
 });

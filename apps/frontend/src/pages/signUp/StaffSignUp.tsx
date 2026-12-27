@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 
 import apiClient from '@api/apiClient';
 import AccountCreatedStep from '@components/signUp/AccountCreatedStep';
-import AccountEmailField from '@components/signUp/AccountEmailField';
 import AdditionalCommentsStep from '@components/signUp/AdditionalCommentsStep';
+import EmailStep from '@components/signUp/EmailStep';
 import PasswordStep from '@components/signUp/PasswordStep';
 import PersonalInfoFields, {
   EMPTY_PERSONAL_INFO,
@@ -150,28 +150,19 @@ const StaffSignUp: React.FC = () => {
         />
       );
 
-    case 'email': {
-      // Only flag the email once something is typed.
-      const emailError =
-        email !== '' && !isMspcaEmail(email)
-          ? 'Email must end in @mspca.org'
-          : error;
+    case 'email':
       return (
-        <SignUpLayout
-          description="Enter the email address to be associated with your account"
+        <EmailStep
+          value={info.email}
+          onChange={(newEmail) => setInfo({ ...info, email: newEmail })}
+          isValid={isMspcaEmail}
+          invalidMessage="Email must end in @mspca.org"
+          error={error}
+          submitting={submitting}
           onBack={back}
           onSubmit={createAccount}
-          submitDisabled={!isMspcaEmail(email)}
-          submitting={submitting}
-        >
-          <AccountEmailField
-            value={info.email}
-            onChange={(newEmail) => setInfo({ ...info, email: newEmail })}
-            error={emailError}
-          />
-        </SignUpLayout>
+        />
       );
-    }
 
     case 'verify':
       // No back arrow: the account already exists, so going back and

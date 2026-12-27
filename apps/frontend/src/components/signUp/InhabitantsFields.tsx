@@ -13,70 +13,12 @@ import { CircleX, Plus } from 'lucide-react';
 
 import SelectField from '@components/signUp/SelectField';
 import YesNoField from '@components/signUp/YesNoField';
-import { FosterType, type PetBody } from '../../types';
-
-// Select values are strings; '' means nothing is picked yet.
-export interface PetDraft {
-  species: FosterType | '';
-  breed: string;
-  ageYear: string;
-  ageMonth: string;
-}
-
-export interface Inhabitants {
-  hasChildren: boolean | null;
-  childrenAges: string[];
-  hasPets: boolean | null;
-  pets: PetDraft[];
-}
-
-export const EMPTY_INHABITANTS: Inhabitants = {
-  hasChildren: null,
-  childrenAges: [],
-  hasPets: null,
-  pets: [],
-};
-
-const EMPTY_PET: PetDraft = {
-  species: '',
-  breed: '',
-  ageYear: '',
-  ageMonth: '',
-};
-
-const isPetComplete = (pet: PetDraft): boolean =>
-  pet.species !== '' &&
-  pet.breed.trim() !== '' &&
-  pet.ageYear !== '' &&
-  pet.ageMonth !== '';
-
-/** Both questions are answered, and every child and pet listed is filled in. */
-export const isInhabitantsComplete = (inhabitants: Inhabitants): boolean =>
-  inhabitants.hasChildren !== null &&
-  inhabitants.hasPets !== null &&
-  (!inhabitants.hasChildren ||
-    (inhabitants.childrenAges.length > 0 &&
-      inhabitants.childrenAges.every((age) => age !== ''))) &&
-  (!inhabitants.hasPets ||
-    (inhabitants.pets.length > 0 && inhabitants.pets.every(isPetComplete)));
-
-/** The children's ages and pets to send, empty when the answer was No. */
-export const toInhabitantsBody = (
-  inhabitants: Inhabitants,
-): { hasChildren: boolean; childrenAges: number[]; pets: PetBody[] } => ({
-  hasChildren: inhabitants.hasChildren === true,
-  childrenAges: inhabitants.hasChildren
-    ? inhabitants.childrenAges.map(Number)
-    : [],
-  pets: inhabitants.hasPets
-    ? inhabitants.pets.map((pet) => ({
-        species: pet.species as FosterType,
-        breed: pet.breed.trim(),
-        ageYear: Number(pet.ageYear),
-        ageMonth: Number(pet.ageMonth),
-      }))
-    : [],
-});
+import { FosterType } from '../../types';
+import {
+  EMPTY_PET,
+  type Inhabitants,
+  type PetDraft,
+} from '@utils/volunteer-inhabitants';
 
 const range = (count: number): number[] =>
   Array.from({ length: count }, (_, index) => index);

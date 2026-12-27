@@ -53,6 +53,17 @@ export const HOMEBASE_ADDRESSES: Record<Homebase, string> = {
   [Homebase.NEVINS_FARM]: '400 Broadway, Methuen, MA',
 };
 
+/**
+ * Where each homebase's pin goes on the map, as [latitude, longitude], taken
+ * from the addresses in `HOMEBASE_ADDRESSES`.
+ */
+export const HOMEBASE_POSITIONS: Record<Homebase, [number, number]> = {
+  [Homebase.BOSTON]: [42.3229, -71.1111],
+  [Homebase.CAPE_COD]: [41.6566, -70.3446],
+  [Homebase.SALEM]: [42.4987, -70.9287],
+  [Homebase.NEVINS_FARM]: [42.7338, -71.1946],
+};
+
 export const HOMEBASE_LABELS: Record<Homebase, string> = {
   [Homebase.BOSTON]: 'Boston',
   [Homebase.CAPE_COD]: 'Cape Cod',

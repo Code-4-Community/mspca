@@ -18,6 +18,13 @@ export const EMPTY_PERSONAL_INFO: PersonalInfo = {
   email: '',
 };
 
+/** The error under each phone and email field, or null when it's fine. */
+interface PersonalInfoErrors {
+  phone: string | null;
+  secondaryPhone: string | null;
+  email: string | null;
+}
+
 /**
  * The error to show under each phone and email field, or null when it's fine.
  * A field is only flagged once something is typed in it, so the form doesn't
@@ -26,7 +33,7 @@ export const EMPTY_PERSONAL_INFO: PersonalInfo = {
 const getPersonalInfoErrors = (
   info: PersonalInfo,
   requireMspcaEmail: boolean,
-): Record<'phone' | 'secondaryPhone' | 'email', string | null> => {
+): PersonalInfoErrors => {
   const typed = (value: string) => value.trim() !== '';
   const phoneError = (value: string) =>
     typed(value) && !isValidUsPhone(value)
@@ -67,15 +74,6 @@ export const isPersonalInfoComplete = (
     (error) => error === null,
   );
 
-interface PersonalInfoFieldsProps {
-  value: PersonalInfo;
-  onChange: (value: PersonalInfo) => void;
-  /** Coordinators and staff must use an @mspca.org email. */
-  requireMspcaEmail?: boolean;
-  /** An extra field shown next to the email, e.g. Homebase or Staff Type. */
-  children?: React.ReactNode;
-}
-
 interface TextFieldProps {
   label: string;
   value: string;
@@ -110,6 +108,15 @@ const TextField: React.FC<TextFieldProps> = ({
     <Field.ErrorText>{error}</Field.ErrorText>
   </Field.Root>
 );
+
+interface PersonalInfoFieldsProps {
+  value: PersonalInfo;
+  onChange: (value: PersonalInfo) => void;
+  /** Coordinators and staff must use an @mspca.org email. */
+  requireMspcaEmail?: boolean;
+  /** An extra field shown next to the email, e.g. Homebase or Staff Type. */
+  children?: React.ReactNode;
+}
 
 /**
  * The first create-account step's fields, shared by every user type: name,
