@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
   Button,
@@ -16,6 +16,7 @@ import { useAuthenticator } from '@aws-amplify/ui-react';
 import { signIn, signOut } from 'aws-amplify/auth';
 
 import { useCurrentUser } from '../auth/userContext';
+import { ROUTES } from '../routes';
 import { getSignInErrorMessage } from '../auth/signInErrors';
 
 /**
@@ -24,6 +25,7 @@ import { getSignInErrorMessage } from '../auth/signInErrors';
  */
 const SignIn: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { authStatus } = useAuthenticator((context) => [context.authStatus]);
   const { currentUser, loading } = useCurrentUser();
 
@@ -165,8 +167,11 @@ const SignIn: React.FC = () => {
                 <Button type="submit" loading={submitting || checkingAccount}>
                   Log in
                 </Button>
-                {/* TODO: link to the create account flow. */}
-                <Button type="button" variant="outline">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => navigate(ROUTES.CREATE_ACCOUNT)}
+                >
                   Create Account
                 </Button>
               </Stack>

@@ -1,7 +1,7 @@
 import { Flex, Text } from '@chakra-ui/react';
 
 import { RESTRICTIONS } from '@utils/animals';
-import type { Restriction } from '../types';
+import type { Restriction } from '../../types';
 
 interface RestrictionTagProps {
   label: Restriction;

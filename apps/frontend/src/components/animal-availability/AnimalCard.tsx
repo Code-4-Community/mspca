@@ -1,10 +1,10 @@
 import { Box, Button, Flex, Icon, Image, Text } from '@chakra-ui/react';
 import { House } from 'lucide-react';
 
-import type { Animal } from '../types';
+import type { Animal } from '../../types';
 import { HOMEBASE_ADDRESSES, formatAge } from '@utils/animals';
 import RestrictionTag from './RestrictionTag';
-import catImage from '../assets/cat.png';
+import catImage from '../../assets/cat.png';
 
 // TODO: swap for animal.picture once animal images are supported.
 export const PLACEHOLDER_IMAGE = catImage;
