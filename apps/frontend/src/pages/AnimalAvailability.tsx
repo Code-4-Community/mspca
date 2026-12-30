@@ -12,8 +12,8 @@ import {
 
 import apiClient from '@api/apiClient';
 import type { Animal, Homebase } from '../types';
-import AnimalCard from '@components/AnimalCard';
-import AnimalFilters from '@components/AnimalFilters';
+import AnimalCard from '@components/animal-availability/AnimalCard';
+import AnimalFilters from '@components/animal-availability/AnimalFilters';
 import BottomSheet from '@components/BottomSheet';
 import AnimalModal from '@components/modals/AnimalModal';
 import HomebaseMap from '@components/HomebaseMap';

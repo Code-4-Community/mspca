@@ -2,7 +2,7 @@ import { Text } from '@chakra-ui/react';
 
 import PasswordFields from '@components/signUp/PasswordFields';
 import SignUpLayout from '@components/signUp/SignUpLayout';
-import { getPasswordChecks } from '@utils/password';
+import { getPasswordRequirements } from '../../auth/passwordRequirements';
 
 interface PasswordStepProps {
   password: string;
@@ -37,7 +37,9 @@ const PasswordStep: React.FC<PasswordStepProps> = ({
     onBack={onBack}
     onSubmit={onSubmit}
     submitDisabled={
-      !getPasswordChecks(password, confirmPassword).every((check) => check.met)
+      !getPasswordRequirements(password, confirmPassword).every(
+        (requirement) => requirement.met,
+      )
     }
     submitting={submitting}
   >

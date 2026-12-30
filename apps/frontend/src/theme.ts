@@ -24,6 +24,12 @@ export const colors = {
     50: '#fef2f2',
     100: '#ef4444',
   },
+  success: {
+    100: '#15b700',
+  },
+  placeholder: {
+    image: '#d9d9d9',
+  },
   blue: {
     primary: '#009cde',
     blue2: '#0d5b90',
@@ -147,6 +153,7 @@ const config = defineConfig({
           muted: { value: '{colors.gray.600}' },
           inverted: { value: '{colors.gray.50}' },
           error: { value: '{colors.error.100}' },
+          success: { value: '{colors.success.100}' },
         },
         border: {
           DEFAULT: { value: '{colors.gray.200}' },

@@ -17,9 +17,10 @@ interface EmailStepProps {
 
 /**
  * The "email to be associated with your account" create-account step, used
- * by the volunteer and staff flows. Submitting it creates the account. The
- * email is pre-filled from the first step and kept in sync with it, and is
- * only flagged as invalid once something is typed.
+ * by the volunteer and staff flows. This is the only place those flows ask for
+ * the email, and submitting it creates the account, so an email that's already
+ * taken can be fixed right here. The email is only flagged as invalid once
+ * something is typed.
  */
 const EmailStep: React.FC<EmailStepProps> = ({
   value,

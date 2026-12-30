@@ -20,7 +20,7 @@ import SelectField from '@components/signUp/SelectField';
 import SignUpLayout from '@components/signUp/SignUpLayout';
 import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
 import { StaffType } from '../../types';
-import { getCreateAccountErrorMessage, isMspcaEmail } from '@utils/signUp';
+import { getCreateAccountErrorMessage, isMspcaEmail } from '../../auth/signUp';
 import { ROUTES } from '../../routes';
 
 // In the order they're shown. 'email' is where the account is created. The
@@ -102,10 +102,10 @@ const StaffSignUp: React.FC = () => {
           onBack={() => navigate(ROUTES.CREATE_ACCOUNT)}
           onSubmit={next}
           submitDisabled={
-            !isPersonalInfoComplete(info, true) || staffType === ''
+            !isPersonalInfoComplete(info, false) || staffType === ''
           }
         >
-          <PersonalInfoFields value={info} onChange={setInfo} requireMspcaEmail>
+          <PersonalInfoFields value={info} onChange={setInfo}>
             <SelectField
               label="Staff Type"
               value={staffType}

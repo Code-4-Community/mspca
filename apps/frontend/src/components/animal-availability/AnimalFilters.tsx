@@ -24,7 +24,7 @@ import {
   RESTRICTIONS,
   type AnimalFilterState,
 } from '@utils/animals';
-import { FosterType, Homebase, type Restriction } from '../types';
+import { FosterType, Homebase, type Restriction } from '../../types';
 
 type CategoryKey = keyof AnimalFilterState;
 

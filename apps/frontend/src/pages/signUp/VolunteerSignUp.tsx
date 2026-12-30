@@ -22,7 +22,7 @@ import SignUpLayout from '@components/signUp/SignUpLayout';
 import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
 import YesNoField from '@components/signUp/YesNoField';
 import { FosterType } from '../../types';
-import { getCreateAccountErrorMessage, isValidEmail } from '@utils/signUp';
+import { getCreateAccountErrorMessage, isValidEmail } from '../../auth/signUp';
 import {
   EMPTY_INHABITANTS,
   isInhabitantsComplete,

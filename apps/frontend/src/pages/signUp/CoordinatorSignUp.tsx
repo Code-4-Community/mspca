@@ -14,7 +14,7 @@ import PersonalInfoFields, {
 import SignUpLayout from '@components/signUp/SignUpLayout';
 import VerifyEmailStep from '@components/signUp/VerifyEmailStep';
 import { Homebase } from '../../types';
-import { getCreateAccountErrorMessage } from '@utils/signUp';
+import { getCreateAccountErrorMessage } from '../../auth/signUp';
 import { ROUTES } from '../../routes';
 
 type Step = 'info' | 'password' | 'verify' | 'done';
@@ -66,7 +66,7 @@ const CoordinatorSignUp: React.FC = () => {
         onSubmit={() => setStep('password')}
         submitDisabled={!isPersonalInfoComplete(info, true) || homebase === ''}
       >
-        <PersonalInfoFields value={info} onChange={setInfo} requireMspcaEmail>
+        <PersonalInfoFields value={info} onChange={setInfo} includeEmail>
           <GridItem>
             <HomebaseSelect value={homebase} onChange={setHomebase} />
           </GridItem>

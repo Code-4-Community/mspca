@@ -15,9 +15,9 @@ import { ExternalLink, House } from 'lucide-react';
 import apiClient from '@api/apiClient';
 import { UserRole, type Animal } from '../../types';
 import { HOMEBASE_ADDRESSES, formatAge } from '@utils/animals';
-import { PLACEHOLDER_IMAGE } from '../AnimalCard';
+import { PLACEHOLDER_IMAGE } from '../animal-availability/AnimalCard';
 import HomebaseMap from '../HomebaseMap';
-import RestrictionTag from '../RestrictionTag';
+import RestrictionTag from '../animal-availability/RestrictionTag';
 import { useCurrentUser } from '../../auth/userContext';
 
 interface AnimalModalProps {

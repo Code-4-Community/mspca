@@ -5,7 +5,7 @@ import {
   getResendCodeErrorMessage,
   getVerifyCodeErrorMessage,
   resendVerificationCode,
-} from '@utils/emailVerification';
+} from '../../auth/emailVerification';
 import SignUpLayout from './SignUpLayout';
 
 const CODE_LENGTH = 6;

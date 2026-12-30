@@ -1,6 +1,6 @@
 import { Field, Grid, GridItem, Input } from '@chakra-ui/react';
 
-import { isMspcaEmail, isValidEmail, isValidUsPhone } from '@utils/signUp';
+import { isMspcaEmail, isValidEmail, isValidUsPhone } from '../../auth/signUp';
 
 export interface PersonalInfo {
   firstName: string;
@@ -28,12 +28,10 @@ interface PersonalInfoErrors {
 /**
  * The error to show under each phone and email field, or null when it's fine.
  * A field is only flagged once something is typed in it, so the form doesn't
- * start out red; empty required fields just keep Continue disabled.
+ * start out red; empty required fields just keep Continue disabled. The email
+ * is only on this step for coordinators, so it must be an @mspca.org address.
  */
-const getPersonalInfoErrors = (
-  info: PersonalInfo,
-  requireMspcaEmail: boolean,
-): PersonalInfoErrors => {
+const getPersonalInfoErrors = (info: PersonalInfo): PersonalInfoErrors => {
   const typed = (value: string) => value.trim() !== '';
   const phoneError = (value: string) =>
     typed(value) && !isValidUsPhone(value)
@@ -43,11 +41,7 @@ const getPersonalInfoErrors = (
   let emailError: string | null = null;
   if (typed(info.email) && !isValidEmail(info.email)) {
     emailError = 'Enter a valid email address';
-  } else if (
-    typed(info.email) &&
-    requireMspcaEmail &&
-    !isMspcaEmail(info.email)
-  ) {
+  } else if (typed(info.email) && !isMspcaEmail(info.email)) {
     emailError = 'Email must end in @mspca.org';
   }
 
@@ -60,19 +54,25 @@ const getPersonalInfoErrors = (
 
 /**
  * Whether the required personal info is filled in and valid: the phone
- * numbers are valid US numbers (the secondary one only if given), the email
- * is valid, and it's an MSPCA address when one is required.
+ * numbers are valid US numbers (the secondary one only if given) and, when
+ * the email is on this step, it's a valid @mspca.org address.
+ *
+ * @param info - The personal info so far.
+ * @param includeEmail - Whether the email is asked for on this step
+ * (coordinators only; the other flows ask for it on the email step).
+ * @returns True if the step can continue.
  */
 export const isPersonalInfoComplete = (
   info: PersonalInfo,
-  requireMspcaEmail: boolean,
+  includeEmail: boolean,
 ): boolean =>
-  [info.firstName, info.lastName, info.phone, info.email].every(
-    (value) => value.trim() !== '',
-  ) &&
-  Object.values(getPersonalInfoErrors(info, requireMspcaEmail)).every(
-    (error) => error === null,
-  );
+  [
+    info.firstName,
+    info.lastName,
+    info.phone,
+    ...(includeEmail ? [info.email] : []),
+  ].every((value) => value.trim() !== '') &&
+  Object.values(getPersonalInfoErrors(info)).every((error) => error === null);
 
 interface TextFieldProps {
   label: string;
@@ -112,26 +112,29 @@ const TextField: React.FC<TextFieldProps> = ({
 interface PersonalInfoFieldsProps {
   value: PersonalInfo;
   onChange: (value: PersonalInfo) => void;
-  /** Coordinators and staff must use an @mspca.org email. */
-  requireMspcaEmail?: boolean;
-  /** An extra field shown next to the email, e.g. Homebase or Staff Type. */
+  /**
+   * Shows an @mspca.org email field. Only coordinators set this; the other
+   * flows ask for the email on the email step instead.
+   */
+  includeEmail?: boolean;
+  /** An extra field shown after the others, e.g. Homebase or Staff Type. */
   children?: React.ReactNode;
 }
 
 /**
- * The first create-account step's fields, shared by every user type: name,
- * phone numbers and email, plus one extra field next to the email.
+ * The first create-account step's fields, shared by every user type: name and
+ * phone numbers, the email for coordinators, plus one extra field at the end.
  */
 const PersonalInfoFields: React.FC<PersonalInfoFieldsProps> = ({
   value,
   onChange,
-  requireMspcaEmail = false,
+  includeEmail = false,
   children,
 }) => {
   const update = (field: keyof PersonalInfo) => (fieldValue: string) =>
     onChange({ ...value, [field]: fieldValue });
 
-  const errors = getPersonalInfoErrors(value, requireMspcaEmail);
+  const errors = getPersonalInfoErrors(value);
 
   return (
     <Grid templateColumns="repeat(2, 1fr)" columnGap="4" rowGap="5">
@@ -165,17 +168,19 @@ const PersonalInfoFields: React.FC<PersonalInfoFieldsProps> = ({
         onChange={update('secondaryPhone')}
         error={errors.secondaryPhone}
       />
-      <GridItem colSpan={children ? 1 : 2}>
-        <TextField
-          label="Email Address"
-          required
-          type="email"
-          autoComplete="email"
-          value={value.email}
-          onChange={update('email')}
-          error={errors.email}
-        />
-      </GridItem>
+      {includeEmail && (
+        <GridItem colSpan={children ? 1 : 2}>
+          <TextField
+            label="Email Address"
+            required
+            type="email"
+            autoComplete="email"
+            value={value.email}
+            onChange={update('email')}
+            error={errors.email}
+          />
+        </GridItem>
+      )}
       {children}
     </Grid>
   );
